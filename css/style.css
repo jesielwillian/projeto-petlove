@@ -1973,7 +1973,7 @@ select option:checked {
 }
 
 .hero {
-  padding: 76px 40px 68px 0;
+  padding: 76px 60px 68px 60px;
 }
 
 .hero-grid {
@@ -3313,29 +3313,53 @@ html::-webkit-scrollbar-corner {
   right: auto;
   bottom: 24px;
 }
+
 .chat {
   position: fixed;
   left: 24px;
   right: auto;
   transform-origin: bottom left;
 }
+
 .back-to-top {
   position: fixed;
   right: 24px;
   left: auto;
   bottom: 24px;
 }
+
 @media (max-width: 480px) {
-  .chat-fab { left: 16px; right: auto; bottom: 16px; }
-  .chat { left: 16px; right: auto; bottom: 84px; width: min(360px, calc(100vw - 32px)); }
-  .back-to-top { right: 16px; left: auto; bottom: 16px; }
+  .chat-fab {
+    left: 16px;
+    right: auto;
+    bottom: 16px;
+  }
+
+  .chat {
+    left: 16px;
+    right: auto;
+    bottom: 84px;
+    width: min(360px, calc(100vw - 32px));
+  }
+
+  .back-to-top {
+    right: 16px;
+    left: auto;
+    bottom: 16px;
+  }
 }
 
 
 /* Ajustes finais dos controles flutuantes e largura do conteúdo */
-@media (min-width: 1200px) {
-  .container { width: min(1360px, 94%); }
+/* Largura ampliada no desktop */
+@media (min-width:1200px) {
+  .container {
+    width: min(1140px, 96%);
+    margin-left: auto;
+    margin-right: auto
+  }
 }
+
 .back-to-top {
   position: fixed;
   z-index: 1200;
@@ -3359,13 +3383,20 @@ html::-webkit-scrollbar-corner {
   transform: translateY(10px);
   transition: opacity .2s ease, transform .2s ease, visibility .2s ease;
 }
+
 .back-to-top.visible {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
   transform: translateY(0);
 }
-.back-to-top:hover { filter: brightness(.94); }
+
+.back-to-top:hover {
+  filter: brightness(.94);
+}
+
 @media (max-width: 767px) {
-  .back-to-top { display: none !important; }
+  .back-to-top {
+    display: none !important;
+  }
 }
