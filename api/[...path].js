@@ -233,7 +233,6 @@ export default async function handler(req, res) {
               const price = Number(p.price || 0).toLocaleString("pt-BR", {
                 style: "currency",
                 currency: "BRL",
-                currencyDisplay: "symbol",
               });
               return `- ${p.name} | ${p.cat} | ${price} | ${stock} | ${p.description || ""}`;
             })
@@ -355,6 +354,9 @@ LIMITES, PRIVACIDADE E PROTEÇÃO
 
 FORMATO DA RESPOSTA
 - Responda normalmente em 1 a 5 frases. Use passos numerados quando explicar um procedimento.
+- Use formatação com moderação. Não envolva palavras ou frases com asteriscos duplos (**) por padrão.
+- Use negrito apenas em trechos realmente importantes, quando isso ajudar o cliente a identificar uma informação essencial ou um alerta. Não coloque em negrito saudações, frases inteiras ou palavras comuns apenas para decorar a resposta.
+- Prefira texto simples, natural e bem organizado. Evite excesso de destaques e de marcação Markdown.
 - Para listas de produtos/serviços, use listas curtas e fáceis de ler.
 - Seja específico: informe página, seção e próximo passo quando a pergunta for sobre navegação.
 - Se a pergunta não tiver relação com a PetLove, responda brevemente se for útil e depois ofereça ajuda com o site; não force uma resposta sobre a loja.

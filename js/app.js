@@ -232,7 +232,7 @@ const FREE_SHIP = 149;
 const $ = (s, c = document) => c.querySelector(s),
   $$ = (s, c = document) => [...c.querySelectorAll(s)];
 const brl = (v) =>
-  v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", currencyDisplay: "symbol" });
+  v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const store = {
   get: (k, d) => {
     try {

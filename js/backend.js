@@ -222,7 +222,7 @@
             data.options
               .map(
                 (o) =>
-                  `<div><b>${escapeHtml(o.name)}</b> · ${escapeHtml(o.days)} · ${o.price === 0 ? "Grátis" : Number(o.price).toLocaleString("pt-BR", { style: "currency", currency: "BRL", currencyDisplay: "symbol" })}</div>`,
+                  `<div><b>${escapeHtml(o.name)}</b> · ${escapeHtml(o.days)} · ${o.price === 0 ? "Grátis" : Number(o.price).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</div>`,
               )
               .join("") + `<small>${escapeHtml(data.notice)}</small>`;
         } catch (err) {

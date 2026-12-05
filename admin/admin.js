@@ -5,7 +5,6 @@
     Number(n || 0).toLocaleString("pt-BR", {
       style: "currency",
       currency: "BRL",
-      currencyDisplay: "symbol",
     });
   const date = (v) => (v ? new Date(v).toLocaleDateString("pt-BR") : "—");
   const dateTime = (v) => (v ? new Date(v).toLocaleString("pt-BR") : "—");
