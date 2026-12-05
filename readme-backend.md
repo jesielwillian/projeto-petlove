@@ -70,10 +70,12 @@ o painel não processa pagamentos manualmente: o status de pagamento deve vir do
 O chat visual já existente do site agora usa a API Gemini no backend. A chave nunca é enviada ao navegador.
 
 Na Vercel, em **Settings → Environment Variables**, configure:
-- `GEMINI_API_KEY` = sua chave do Google AI Studio
+- `PETLOVE_GEMINI_API_KEY` = sua chave do Google AI Studio (também aceita `GEMINI_API_KEY`)
 - `GEMINI_MODEL` = `gemini-2.5-flash` (ou outro modelo compatível que você escolher)
 
 Depois faça um novo deploy. O frontend continua usando `/api/bot`, então não é necessário trocar o layout do chatbot.
+
+O PetBot recebe também uma base de conhecimento sobre as páginas e funcionalidades da PetLove: navegação, catálogo ativo, serviços, agendamentos, Clube PetLove+, checkout, pagamentos, entrega, rastreio, trocas, contato e história da marca. Os dados de produtos, preços e estoque são complementados pelo catálogo ativo do Supabase. Quando uma informação não estiver documentada ou depender de consulta em tempo real, o bot deve orientar o cliente sem inventar respostas.
 
 O backend envia para o Gemini o histórico recente da conversa e, quando o Supabase está disponível, o catálogo ativo de produtos para que o PetBot possa responder com preços e estoque reais.
 
