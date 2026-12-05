@@ -28,10 +28,11 @@
         })[c],
     );
 
-  // Converte negrito e quebras de linha sem permitir HTML vindo da resposta.
-  const formatBotMessage = (value) =>
+  // Converte apenas **negrito** em <strong>. Todo o conteúdo é escapado antes,
+  // para impedir que HTML enviado pela resposta seja executado no navegador.
+  const renderBotMessage = (value) =>
     escapeHtml(value)
-      .replace(/\*\*(.+?)\*\*/gs, "<strong>$1</strong>")
+      .replace(/\*\*(?!\s)([\s\S]*?\S)\*\*/g, "<strong>$1</strong>")
       .replace(/\n/g, "<br>");
 
   document.addEventListener("DOMContentLoaded", () => {
@@ -65,7 +66,7 @@
           data.reply || "Desculpe, não consegui responder agora.",
         );
 
-        waiting.innerHTML = formatBotMessage(reply);
+        waiting.innerHTML = renderBotMessage(reply);
         botHistory.push({ role: "user", text: message });
         botHistory.push({ role: "model", text: reply });
         if (botHistory.length > 10) botHistory.splice(0, botHistory.length - 10);
