@@ -384,7 +384,8 @@ function layout() {
   <div class="drawer-foot" id="mini-foot"></div></aside>
  <div class="search-modal" id="search"><div class="search-box"><input id="search-input" placeholder="Buscar produtos, categorias…" autocomplete="off"><div class="search-results" id="search-results"></div></div></div>
  <div class="toasts" id="toasts"></div>
- <button class="chat-fab" id="chat-fab" aria-label="Assistente"><i class="fa-solid fa-robot"></i></button>
+ <button class="chat-fab" id="chat-fab" aria-label="Abrir assistente"><i class="fa-solid fa-robot"></i></button>
+ <button class="back-to-top" id="back-to-top" aria-label="Voltar ao topo" title="Voltar ao topo"><i class="fa-solid fa-arrow-up"></i></button>
  <div class="chat" id="chat"><div class="chat-head"><span class="logo-mark"><i class="fa-solid fa-robot"></i></span><div><strong>PetBot</strong><br><small>● online · assistente virtual</small></div></div>
   <div class="chat-body" id="chat-body"><div class="msg">Oi! <i class="fa-solid fa-paw" aria-hidden="true"></i> Sou o PetBot. Posso ajudar com produtos, frete, cupons ou serviços.</div></div>
   <div class="chat-quick"><span class="chip" data-q="cupom">Cupons</span><span class="chip" data-q="frete">Frete</span><span class="chip" data-q="gato">Pra gato</span><span class="chip" data-q="banho">Banho</span></div>
@@ -480,6 +481,10 @@ function productCard(p) {
 
 /* 05. eventos globais */
 function bindGlobal() {
+  window.addEventListener("scroll", () => {
+    const backToTop = $("#back-to-top");
+    if (backToTop) backToTop.classList.toggle("is-visible", window.scrollY > 280);
+  }, { passive: true });
   document.addEventListener("click", (e) => {
     const rate = e.target.closest("[data-rate-product]");
     if (rate) {
@@ -493,7 +498,7 @@ function bindGlobal() {
       return;
     }
     const t = e.target.closest(
-      "[data-add],[data-fav],[data-open-cart],[data-open-search],[data-close],[data-rm],#overlay,#menu-btn,#chat-fab,[data-q]",
+      "[data-add],[data-fav],[data-open-cart],[data-open-search],[data-close],[data-rm],#overlay,#menu-btn,#chat-fab,#back-to-top,[data-q]",
     );
     if (!t) return;
     if (t.dataset.add) {
@@ -526,6 +531,7 @@ function bindGlobal() {
       t.querySelector("i").className =
         `fa-solid ${open ? "fa-xmark" : "fa-bars"}`;
     } else if (t.id === "chat-fab") $("#chat").classList.toggle("show");
+    else if (t.id === "back-to-top") window.scrollTo({ top: 0, behavior: "smooth" });
     else if (t.dataset.q) botReply(t.textContent, t.dataset.q);
   });
   document.addEventListener("click", (e) => {
