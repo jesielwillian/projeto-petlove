@@ -1320,11 +1320,11 @@ kbd {
   box-shadow: var(--glow);
   color: var(--primary-ink);
   cursor: pointer;
-  font-size: 1.4rem;
-  height: 60px;
+  font-size: 1rem;
+  height: 40px;
   position: fixed;
   right: 24px;
-  width: 60px;
+  width: 40px;
   z-index: 80;
 }
 
@@ -3354,7 +3354,7 @@ html::-webkit-scrollbar-corner {
 /* Largura ampliada no desktop */
 @media (min-width:1200px) {
   .container {
-    width: min(1140px, 96%);
+    width: min(1180px, 96%);
     margin-left: auto;
     margin-right: auto
   }
@@ -3366,8 +3366,8 @@ html::-webkit-scrollbar-corner {
   right: 24px;
   bottom: 24px;
   left: auto;
-  width: 54px;
-  height: 54px;
+  width: 40px;
+  height: 40px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
