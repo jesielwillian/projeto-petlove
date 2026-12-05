@@ -28,6 +28,12 @@
         })[c],
     );
 
+  // Converte negrito e quebras de linha sem permitir HTML vindo da resposta.
+  const formatBotMessage = (value) =>
+    escapeHtml(value)
+      .replace(/\*\*(.+?)\*\*/gs, "<strong>$1</strong>")
+      .replace(/\n/g, "<br>");
+
   document.addEventListener("DOMContentLoaded", () => {
     // PetBot: mantém o chat existente e usa Gemini no servidor.
     const botHistory = [];
@@ -59,7 +65,7 @@
           data.reply || "Desculpe, não consegui responder agora.",
         );
 
-        waiting.textContent = reply;
+        waiting.innerHTML = formatBotMessage(reply);
         botHistory.push({ role: "user", text: message });
         botHistory.push({ role: "model", text: reply });
         if (botHistory.length > 10) botHistory.splice(0, botHistory.length - 10);
