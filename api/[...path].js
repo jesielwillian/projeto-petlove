@@ -233,6 +233,7 @@ export default async function handler(req, res) {
               const price = Number(p.price || 0).toLocaleString("pt-BR", {
                 style: "currency",
                 currency: "BRL",
+                currencyDisplay: "symbol",
               });
               return `- ${p.name} | ${p.cat} | ${price} | ${stock} | ${p.description || ""}`;
             })
