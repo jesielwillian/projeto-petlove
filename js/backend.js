@@ -29,29 +29,46 @@
     );
 
   document.addEventListener("DOMContentLoaded", () => {
-    // PetBot: usa IA no servidor quando OPENAI_API_KEY estiver configurada.
+    // PetBot: mantém o chat existente e usa Gemini no servidor.
+    const botHistory = [];
     window.botReply = async (message) => {
       const body = document.querySelector("#chat-body");
       if (!body) return;
+
       const user = document.createElement("div");
       user.className = "msg me";
       user.textContent = message;
       body.append(user);
+
       const waiting = document.createElement("div");
       waiting.className = "msg";
       waiting.textContent = "PetBot está digitando…";
       body.append(waiting);
       body.scrollTop = body.scrollHeight;
+
       try {
         const data = await request("/bot", {
           method: "POST",
-          body: JSON.stringify({ message }),
+          body: JSON.stringify({
+            message,
+            history: botHistory.slice(-10),
+          }),
         });
-        waiting.textContent = data.reply;
-      } catch {
+
+        const reply = String(
+          data.reply || "Desculpe, não consegui responder agora.",
+        );
+
+        waiting.textContent = reply;
+        botHistory.push({ role: "user", text: message });
+        botHistory.push({ role: "model", text: reply });
+        if (botHistory.length > 10) botHistory.splice(0, botHistory.length - 10);
+      } catch (error) {
         waiting.textContent =
+          error?.message ||
           "Não consegui responder agora. Tente novamente em instantes.";
       }
+
       body.scrollTop = body.scrollHeight;
     };
 

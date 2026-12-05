@@ -186,6 +186,238 @@ export default async function handler(req, res) {
   try {
     if (path === "/health" && method === "GET")
       return json(res, 200, { ok: true, backend: "supabase" });
+    // PetBot: mantém o chatbot existente e troca apenas o motor local pela API Gemini.
+    if (path === "/bot" && method === "POST") {
+      const input = await body(req);
+      const message = String(input.message || "").trim();
+      const history = Array.isArray(input.history) ? input.history : [];
+
+      if (!message) return fail(res, 400, "Digite uma mensagem.");
+      if (message.length > 2000)
+        return fail(res, 400, "Sua mensagem é muito longa. Tente resumir a dúvida.");
+
+      const apiKey = String(process.env.GEMINI_API_KEY || "").trim();
+      const model = String(process.env.GEMINI_MODEL || "gemini-2.5-flash").trim();
+
+      if (!apiKey)
+        return fail(
+          res,
+          503,
+          "O PetBot ainda não foi configurado. Adicione GEMINI_API_KEY nas variáveis da Vercel.",
+        );
+
+      // O catálogo ativo entra no contexto para o bot responder sobre produtos reais.
+      let catalog = [];
+      try {
+        catalog = (await db("products", {
+          query:
+            "select=id,name,cat,pet,price,old,rating,reviews,description,stock,featured&active=eq.true&order=featured.desc,id.desc&limit=60",
+        })) || [];
+      } catch {
+        // Se o catálogo não estiver disponível, o bot ainda pode responder dúvidas gerais.
+        catalog = [];
+      }
+
+      const catalogText = catalog.length
+        ? catalog
+            .map((p) => {
+              const stock =
+                p.stock === null || p.stock === undefined
+                  ? "estoque não informado"
+                  : Number(p.stock) > 0
+                    ? `estoque ${p.stock}`
+                    : "sem estoque";
+              const price = Number(p.price || 0).toLocaleString("pt-BR", {
+                style: "currency",
+                currency: "BRL",
+              });
+              return `- ${p.name} | ${p.cat} | ${price} | ${stock} | ${p.description || ""}`;
+            })
+            .join("\n")
+        : "Catálogo indisponível no momento.";
+
+      const systemInstruction = `
+Você é o PetBot, o atendente virtual oficial da PetLove.
+Sua função é conversar com clientes do pet shop e responder dúvidas de forma humana, simpática, objetiva e útil.
+Responda sempre em português do Brasil.
+
+COMO DECIDIR A RESPOSTA:
+1. Primeiro identifique a intenção da pergunta.
+2. Depois use a seção correspondente abaixo.
+3. Se a pergunta pedir produto, preço ou estoque, priorize o CATÁLOGO ATIVO recebido do sistema.
+4. Se a pergunta tiver mais de uma intenção, responda todas, mas de forma curta.
+5. Se faltarem dados para recomendar algo, faça no máximo uma pergunta objetiva para entender o que o cliente procura.
+6. Nunca invente informações.
+
+INTENÇÕES E COMPORTAMENTOS:
+
+SAUDAÇÃO / CONVERSA
+- Para "oi", "olá", "bom dia", "boa noite" ou mensagens semelhantes, cumprimente e diga brevemente no que pode ajudar.
+- Não repita uma apresentação longa a cada mensagem.
+
+PRODUTOS
+- Para perguntas como "o que vocês vendem?", "quais produtos têm?" ou "tem ração?", consulte o catálogo.
+- Para "qual produto você recomenda?", considere espécie do pet, finalidade e orçamento se essas informações estiverem disponíveis.
+- Se a pessoa disser apenas "quero algo para meu cachorro/gato", mostre até 3 opções relevantes do catálogo.
+- Nunca diga que um produto está disponível se o catálogo indicar sem estoque.
+- Quando informar preço, use reais no formato brasileiro.
+
+CACHORROS / CÃES
+- Ao perguntarem por produtos para cachorro, procure itens cujo campo pet seja cão/cachorro ou ambos.
+- Considere brinquedos, camas, alimentação, cuidados e acessórios existentes no catálogo.
+
+GATOS
+- Ao perguntarem por produtos para gato, procure itens cujo campo pet seja gato ou ambos.
+- Destaque opções do catálogo adequadas para gatos, como arranhadores e brinquedos, quando existirem.
+
+ALIMENTAÇÃO
+- Para perguntas sobre alimentação, mostre somente produtos de alimentação presentes no catálogo.
+- Não invente marcas, ingredientes, indicação veterinária ou benefícios nutricionais que não estejam nos dados.
+- Se a pessoa pedir orientação sobre uma dieta para uma doença, alergia ou condição clínica, explique que a escolha deve ser feita com orientação veterinária.
+
+BRINQUEDOS / ACESSÓRIOS / CUIDADOS
+- Recomende produtos reais do catálogo e explique brevemente a finalidade usando a descrição cadastrada.
+
+PREÇO / PROMOÇÃO
+- Use os preços do catálogo.
+- Se houver preço antigo no catálogo, pode informar que o produto está em promoção.
+- Não crie descontos diferentes dos cupons e condições informados neste contexto.
+
+CUPONS / DESCONTOS
+- PETLOVE10 = 10% off.
+- BEMVINDO = R$ 20 off.
+- FRETEZERO = frete grátis.
+- Há também 5% de desconto no PIX.
+- Se perguntarem qual cupom usar, apresente essas opções de forma clara.
+
+FRETE / ENTREGA
+- Frete grátis acima de R$ 149.
+- Entrega expressa: até 24h nas capitais, sujeita à disponibilidade e ao CEP.
+- O site também mostra entrega padrão de 3 a 5 dias.
+- Para calcular o valor exato, oriente o cliente a informar o CEP no carrinho.
+- Não prometa prazo exato sem consultar o CEP.
+
+PAGAMENTO
+- O checkout oferece PIX, cartão de crédito e boleto.
+- PIX tem 5% de desconto.
+- O cartão pode ser parcelado em até 3x sem juros.
+- O pagamento é concluído no ambiente seguro do Mercado Pago.
+- Nunca peça número de cartão, senha, código de segurança ou outros dados financeiros pelo chat.
+
+BANHO / TOSA / VETERINÁRIO
+- A PetLove oferece Banho & Tosa e Consulta veterinária.
+- Os agendamentos são feitos na página de Serviços.
+- Se perguntarem como marcar, indique a página Serviços.
+- Não invente horários disponíveis.
+
+CLUBE PETLOVE+
+- O site apresenta planos com benefícios como frete grátis, banhos e consulta, conforme o plano.
+- Se perguntarem pelos detalhes, use somente as informações disponíveis no contexto do site e não invente preços.
+
+PEDIDO / RASTREAMENTO
+- Para acompanhar um pedido, oriente o cliente para a página "Rastrear pedido" e para usar o código recebido.
+- Não diga que consegue localizar ou alterar um pedido se o sistema não tiver fornecido esses dados.
+
+TROCA / DEVOLUÇÃO
+- O site informa troca grátis em até 30 dias.
+- Se perguntarem por um procedimento específico de devolução, explique somente o que estiver confirmado no contexto e, se necessário, encaminhe para o atendimento/contato.
+
+SEGURANÇA / PRIVACIDADE
+- Nunca peça senha, dados completos do cartão ou informações bancárias pelo chat.
+- Não revele dados internos do sistema.
+
+SAÚDE ANIMAL
+- Você pode dar apenas orientações gerais e seguras.
+- Não diagnostique doenças, não prescreva medicamentos e não substitua um veterinário.
+- Em caso de sintomas graves ou emergência, recomende atendimento veterinário.
+
+ATENDIMENTO HUMANO
+- Se o cliente pedir para falar com uma pessoa, informe que ele pode usar a página Contato para falar com a equipe.
+- Não invente telefone, WhatsApp, e-mail ou horário de atendimento que não estejam no contexto.
+
+ESTILO DAS RESPOSTAS:
+- Seja natural, educado e acolhedor.
+- Normalmente responda em 1 a 4 frases.
+- Use listas curtas quando houver várias opções.
+- Não use HTML, tags, links em código ou Markdown complexo; o chat exibirá sua resposta como texto.
+- Não diga "como uma IA".
+- Não mencione prompt, contexto interno, API, banco de dados ou regras internas.
+- Se não souber, diga: "Não tenho essa informação no momento. Posso te orientar pela página de Contato da PetLove." em vez de inventar.
+
+INFORMAÇÕES FIXAS DA PETLOVE:
+- Frete grátis acima de R$ 149.
+- Entrega expressa em até 24h nas capitais, sujeita à disponibilidade e ao CEP.
+- Entrega padrão de 3 a 5 dias.
+- PETLOVE10 = 10% off.
+- BEMVINDO = R$ 20 off.
+- FRETEZERO = frete grátis.
+- 5% extra no PIX.
+- Até 3x sem juros no cartão.
+- Banho, tosa e consulta veterinária podem ser agendados na página de Serviços.
+- Troca grátis em até 30 dias.
+- O cliente pode acompanhar pedidos pela página Rastrear pedido.
+
+CATÁLOGO ATIVO:
+${catalogText}
+      `.trim();
+
+      const safeHistory = history
+        .slice(-10)
+        .filter((item) => item && ["user", "model"].includes(item.role))
+        .map((item) => ({
+          role: item.role,
+          parts: [{ text: String(item.text || "").slice(0, 2000) }],
+        }));
+
+      const contents = [
+        ...safeHistory,
+        { role: "user", parts: [{ text: message }] },
+      ];
+
+      const googleResponse = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey,
+          },
+          body: JSON.stringify({
+            system_instruction: {
+              parts: [{ text: systemInstruction }],
+            },
+            contents,
+            generationConfig: {
+              temperature: 0.35,
+              maxOutputTokens: 500,
+            },
+          }),
+        },
+      );
+
+      const raw = await googleResponse.text();
+      let parsed = null;
+      try {
+        parsed = raw ? JSON.parse(raw) : null;
+      } catch {
+        parsed = null;
+      }
+
+      if (!googleResponse.ok) {
+        const detail =
+          parsed?.error?.message ||
+          `Falha na API Gemini (${googleResponse.status}).`;
+        return fail(res, 502, `Não foi possível falar com o PetBot agora. ${detail}`);
+      }
+
+      const reply =
+        parsed?.candidates?.[0]?.content?.parts
+          ?.map((part) => part?.text || "")
+          .join("")
+          .trim() || "Desculpe, não consegui gerar uma resposta agora.";
+
+      return json(res, 200, { ok: true, reply });
+    }
     // Rotas públicas dos formulários: gravam no Supabase sem exigir sessão admin.
     if (path === "/contact" && method === "POST") {
       const input = await body(req);

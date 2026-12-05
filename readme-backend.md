@@ -64,3 +64,19 @@ acesse `http://localhost:3000/admin/` para abrir a central de gestão. o painel 
 o administrador definido em `ADMIN_EMAIL` tem sua senha sincronizada com `ADMIN_PASSWORD` a cada inicialização. mantenha o `.env` privado, fora do git e nunca o envie para hospedagens públicas ou repositórios. outros administradores já cadastrados não são alterados.
 
 o painel não processa pagamentos manualmente: o status de pagamento deve vir do webhook do mercado pago ou ser atualizado pela equipe após conferência no provedor. o painel é uma interface operacional interna, não substitui integração logística com transportadora, emissão fiscal, controle de estoque ou envio de e-mails.
+
+## PetBot com Google Gemini
+
+O chat visual já existente do site agora usa a API Gemini no backend. A chave nunca é enviada ao navegador.
+
+Na Vercel, em **Settings → Environment Variables**, configure:
+- `GEMINI_API_KEY` = sua chave do Google AI Studio
+- `GEMINI_MODEL` = `gemini-2.5-flash` (ou outro modelo compatível que você escolher)
+
+Depois faça um novo deploy. O frontend continua usando `/api/bot`, então não é necessário trocar o layout do chatbot.
+
+O backend envia para o Gemini o histórico recente da conversa e, quando o Supabase está disponível, o catálogo ativo de produtos para que o PetBot possa responder com preços e estoque reais.
+
+### Respostas configuradas do PetBot
+
+O comportamento do PetBot foi organizado por intenção: saudação, produtos, cães, gatos, alimentação, brinquedos, cuidados, preços e promoções, cupons, frete e entrega, pagamentos, banho e tosa, veterinário, Clube PetLove+, pedidos/rastreamento, trocas/devoluções, segurança e atendimento humano. As respostas de catálogo usam os produtos ativos enviados pelo backend.
