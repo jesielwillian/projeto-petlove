@@ -948,6 +948,57 @@ function initCustomerAutofill() {
   });
 }
 
+/* Contadores animados: hero da página inicial e indicadores da página Nossa História */
+function initCounters() {
+  const counters = $$("[data-count]:not([data-counter-ready])");
+  if (!counters.length) return;
+
+  const animateCounter = (element) => {
+    if (element.dataset.counterReady === "done") return;
+    element.dataset.counterReady = "done";
+
+    const target = Number(element.dataset.count);
+    const suffix = element.dataset.suffix || "";
+    if (!Number.isFinite(target)) {
+      element.textContent = `0${suffix}`;
+      return;
+    }
+
+    const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reducedMotion || target === 0) {
+      element.textContent = `${new Intl.NumberFormat("pt-BR").format(target)}${suffix}`;
+      return;
+    }
+
+    const duration = 1500;
+    const startTime = performance.now();
+    const update = (now) => {
+      const progress = Math.min((now - startTime) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 4);
+      const current = Math.floor(target * eased);
+      element.textContent = `${new Intl.NumberFormat("pt-BR").format(current)}${suffix}`;
+      if (progress < 1) requestAnimationFrame(update);
+      else element.textContent = `${new Intl.NumberFormat("pt-BR").format(target)}${suffix}`;
+    };
+    requestAnimationFrame(update);
+  };
+
+  if (!("IntersectionObserver" in window)) {
+    counters.forEach(animateCounter);
+    return;
+  }
+
+  const observer = new IntersectionObserver((entries, currentObserver) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      animateCounter(entry.target);
+      currentObserver.unobserve(entry.target);
+    });
+  }, { threshold: 0.2, rootMargin: "0px 0px -40px 0px" });
+
+  counters.forEach((counter) => observer.observe(counter));
+}
+
 /* 10. inicialização */
 document.addEventListener("DOMContentLoaded", async () => {
   // O catálogo persistido no servidor é a fonte principal; a lista local serve como fallback offline.
@@ -967,6 +1018,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     console.warn("Catálogo remoto indisponível; usando catálogo local.", error);
   }
   layout();
+  initCounters();
   bindGlobal();
   const backToTop = $("#back-to-top");
   const updateBackToTop = () => {
