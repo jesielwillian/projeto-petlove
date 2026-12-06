@@ -1441,6 +1441,41 @@ kbd {
   border-color: var(--primary);
 }
 
+.quiz-progress {
+  margin-top: 1.35rem;
+}
+
+.quiz-progress__meta {
+  color: var(--muted);
+  display: flex;
+  font-family: var(--mono);
+  font-size: .72rem;
+  justify-content: space-between;
+  margin-bottom: .45rem;
+}
+
+.quiz-progress__track {
+  background: var(--line);
+  border-radius: 999px;
+  height: 5px;
+  overflow: hidden;
+  width: 100%;
+}
+
+.quiz-progress__fill {
+  background: linear-gradient(90deg, var(--primary), var(--accent, var(--primary)));
+  border-radius: inherit;
+  display: block;
+  height: 100%;
+  transition: width .35s ease;
+}
+
+.quiz-progress__hint {
+  color: var(--muted);
+  font-size: .78rem;
+  margin-top: .65rem;
+}
+
 .countdown {
   display: flex;
   font-family: var(--mono);

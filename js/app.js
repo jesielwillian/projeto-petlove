@@ -803,7 +803,8 @@ const Pages = {
     const box = $("#quiz");
     const draw = () => {
       if (step < Q.length) {
-        box.innerHTML = `<span class="mono" style="color:var(--muted)">PASSO ${step + 1}/${Q.length}</span><h3 style="margin-top:.4rem">${Q[step].q}</h3><div class="quiz-opts">${Q[step].o.map(([t, v]) => `<button data-v="${v}">${t}</button>`).join("")}</div>`;
+        const progress = Math.round(((step + 1) / Q.length) * 100);
+        box.innerHTML = `<span class="mono" style="color:var(--muted)">PASSO ${step + 1}/${Q.length}</span><h3 style="margin-top:.4rem">${Q[step].q}</h3><div class="quiz-opts">${Q[step].o.map(([t, v]) => `<button type="button" data-v="${v}">${t}</button>`).join("")}</div><div class="quiz-progress" role="group" aria-label="Progresso do questionário"><div class="quiz-progress__meta"><span>Etapa ${step + 1} de ${Q.length}</span><span>${progress}%</span></div><div class="quiz-progress__track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}" aria-label="Progresso"><span class="quiz-progress__fill" style="width:${progress}%"></span></div><p class="quiz-progress__hint">${step === 0 ? "Escolha uma opção para continuar" : "Só mais um passo para descobrir o kit ideal"}</p></div>`;
         $$("button", box).forEach(
           (b) =>
             (b.onclick = () => {
@@ -1560,57 +1561,6 @@ function initCustomerAutofill() {
   });
 }
 
-/* Contadores animados: hero da página inicial e indicadores da página Nossa História */
-function initCounters() {
-  const counters = $$("[data-count]:not([data-counter-ready])");
-  if (!counters.length) return;
-
-  const animateCounter = (element) => {
-    if (element.dataset.counterReady === "done") return;
-    element.dataset.counterReady = "done";
-
-    const target = Number(element.dataset.count);
-    const suffix = element.dataset.suffix || "";
-    if (!Number.isFinite(target)) {
-      element.textContent = `0${suffix}`;
-      return;
-    }
-
-    const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (reducedMotion || target === 0) {
-      element.textContent = `${new Intl.NumberFormat("pt-BR").format(target)}${suffix}`;
-      return;
-    }
-
-    const duration = 1500;
-    const startTime = performance.now();
-    const update = (now) => {
-      const progress = Math.min((now - startTime) / duration, 1);
-      const eased = 1 - Math.pow(1 - progress, 4);
-      const current = Math.floor(target * eased);
-      element.textContent = `${new Intl.NumberFormat("pt-BR").format(current)}${suffix}`;
-      if (progress < 1) requestAnimationFrame(update);
-      else element.textContent = `${new Intl.NumberFormat("pt-BR").format(target)}${suffix}`;
-    };
-    requestAnimationFrame(update);
-  };
-
-  if (!("IntersectionObserver" in window)) {
-    counters.forEach(animateCounter);
-    return;
-  }
-
-  const observer = new IntersectionObserver((entries, currentObserver) => {
-    entries.forEach((entry) => {
-      if (!entry.isIntersecting) return;
-      animateCounter(entry.target);
-      currentObserver.unobserve(entry.target);
-    });
-  }, { threshold: 0.2, rootMargin: "0px 0px -40px 0px" });
-
-  counters.forEach((counter) => observer.observe(counter));
-}
-
 /* 10. inicialização */
 document.addEventListener("DOMContentLoaded", async () => {
   // O catálogo persistido no servidor é a fonte principal; a lista local serve como fallback offline.
@@ -1630,7 +1580,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     console.warn("Catálogo remoto indisponível; usando catálogo local.", error);
   }
   layout();
-  initCounters();
   bindGlobal();
   const backToTop = $("#back-to-top");
   const updateBackToTop = () => {
