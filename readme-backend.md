@@ -1,84 +1,56 @@
-# petlove — backend e integrações
+# PetLove — backend na Vercel + Supabase
 
-## o que foi conectado
-- api node.js/express com persistência sqlite (pedidos, eventos de rastreio, contatos, newsletter e agendamentos).
-- validação server-side de produtos, quantidades, cupons, descontos, frete e total do pedido. o navegador não é autoridade para preço.
-- checkout hospedado mercado pago (pix/cartão/boleto conforme conta e disponibilidade); o site não recebe nem armazena número de cartão/cvv.
-- webhook mercado pago para atualização do estado de pagamento; assinatura pode ser validada com `MP_WEBHOOK_SECRET`.
-- rastreamento consulta pedidos reais e histórico de eventos no banco.
-- petbot via openai responses api, com respostas locais de contingência.
-- formulário de contato, newsletter e agendamentos persistidos na base.
+O backend é executado em funções serverless da Vercel e usa o Supabase (PostgreSQL + Storage) como persistência. Nenhuma chave privada deve ser colocada no JavaScript do navegador.
 
-## executar localmente
-requer node.js 20+.
+## Rotas implementadas
 
-```bash
-npm install
-cp .env.example .env
-npm start
-```
-abra `http://localhost:3000`. o sqlite será criado em `../data/petlove.sqlite`.
+- `GET /api/health`: diagnóstico básico.
+- `GET /api/products`: catálogo ativo.
+- `POST /api/coupons/validate`: valida PETLOVE10, BEMVINDO e FRETEZERO.
+- `POST /api/shipping/quote`: opções estimadas de frete; não é cotação ao vivo de transportadora.
+- `POST /api/orders`: valida cliente/endereço/carrinho, consulta os preços atuais no Supabase, recalcula descontos/frete/total, cria preferência no Mercado Pago e registra pedido + evento.
+- `GET /api/orders/:code/tracking`: consulta pedido e histórico.
+- `POST /api/webhooks/mercadopago`: valida assinatura, consulta o pagamento diretamente no Mercado Pago e atualiza o pedido.
+- `POST /api/contact`, `POST /api/newsletter`, `POST /api/bookings`, `POST /api/bot`.
+- Rotas autenticadas `/api/admin/*`: painel, produtos, imagens, pedidos, arquivamento, agendamentos e mensagens.
 
-## configuração de produção
-preencha `.env` com:
-- `MERCADOPAGO_ACCESS_TOKEN`: token de produção da conta mercado pago.
-- `MP_WEBHOOK_URL`: url pública `/api/webhooks/mercadopago`.
-- `MP_WEBHOOK_SECRET`: segredo de assinatura de webhook do painel mercado pago.
-- `PUBLIC_URL` e urls de retorno https.
-- `OPENAI_API_KEY` para respostas generativas do petbot (sem ela, o fallback de faq continua ativo).
-- `SHIPPING_STANDARD_PRICE` e `SHIPPING_EXPRESS_PRICE` para as tarifas iniciais.
+## Variáveis da Vercel
 
-**frete:** o endpoint oferece tarifas configuráveis e valida cep; não representa cotação ao vivo de transportadora. para cotação/etiqueta real, conecte uma conta melhor envio ou contrato dos correios no adapter de logística e configure credenciais. não anuncie prazo garantido sem integração operacional.
+Configure em **Project → Settings → Environment Variables** para Production (e Preview se necessário):
 
-**persistência:** sqlite é adequado para instalação em vps/servidor com disco persistente. não use sqlite em filesystem efêmero de funções serverless. para vercel/ambiente serverless, migre as tabelas para postgresql gerenciado e adapte o driver.
+- `SUPABASE_URL`: URL do projeto Supabase.
+- `SUPABASE_SECRET_KEY`: chave secreta `sb_secret_...`; alternativamente `SUPABASE_SERVICE_ROLE_KEY` legado. Nunca use a chave pública aqui.
+- `PUBLIC_URL`: endereço HTTPS público da loja, sem barra final.
+- `MERCADOPAGO_ACCESS_TOKEN`: access token da aplicação Mercado Pago (comece com credenciais de teste).
+- `MP_WEBHOOK_SECRET`: segredo de assinatura configurado no painel Mercado Pago.
+- `MP_WEBHOOK_URL`: `https://SEU-DOMINIO/api/webhooks/mercadopago`.
+- `ADMIN_EMAIL` e `ADMIN_PASSWORD`: credenciais fortes para o primeiro acesso administrativo.
+- `ADMIN_COOKIE_NAME`: opcional; padrão `petlove_admin`.
+- `PETLOVE_GEMINI_API_KEY` e `GEMINI_MODEL`: opcionais para o PetBot.
+- `SHIPPING_STANDARD_PRICE` e `SHIPPING_EXPRESS_PRICE`: opcionais; padrões 19.90 e 34.90.
+- `PAYMENT_SUCCESS_URL`, `PAYMENT_FAILURE_URL`, `PAYMENT_PENDING_URL`: opcionais; URLs HTTPS de retorno.
 
-**operação:** configure https, backups do banco, monitoramento, política de privacidade/lgpd, e-mail transacional, estoque, antifraude e processo de expedição antes de vender em produção. o webhook atual atualiza o pagamento; o status logístico deve ser atualizado por integração com erp/transportadora ou painel administrativo autenticado.
+Depois de salvar, faça **Redeploy** para aplicar as variáveis.
 
-## endpoints
-`GET /api/health`, `GET /api/products`, `POST /api/coupons/validate`, `POST /api/shipping/quote`, `POST /api/orders`, `GET /api/orders/:code/tracking`, `POST /api/contact`, `POST /api/newsletter`, `POST /api/bookings`, `POST /api/bot`, `POST /api/webhooks/mercadopago`.
+## Supabase
 
-## segurança importante
-- nunca coloque tokens de mercado pago ou openai no javascript do navegador.
-- use somente checkout hospedado/tokenização do provedor; não trafegue pan/cvv pelo backend da loja.
-- ative assinatura de webhook e restrinja cors em produção.
-- antes de operar, acrescente painel administrativo com autenticação forte para atualizar estoque, preços, pedidos e status de expedição.
+Execute uma única vez o SQL de `supabase/migrations/202611210001_initial_schema.sql` no SQL Editor do projeto correto. Ele cria as tabelas e o bucket `petlove-products`. O backend usa a chave secreta no servidor para acessar as tabelas protegidas por RLS.
 
-## painel administrativo
+Confirme que o catálogo possui produtos ativos e preços corretos antes de testar o checkout. O servidor nunca confia no preço enviado pelo navegador.
 
-acesse `http://localhost:3000/admin/` para abrir a central de gestão. o painel oferece:
+## Mercado Pago e webhook
 
-- visão geral com faturamento de pagamentos aprovados, pedidos, pendências e clientes.
-- listagem, busca e filtro de pedidos; visualização de cliente, endereço, itens e totais.
-- atualização do status logístico e do status de pagamento, com registro automático no histórico público de rastreamento.
-- edição do código de rastreio exibido ao cliente.
-- gestão dos status dos agendamentos e leitura das mensagens recebidas.
-- login administrativo com senha derivada via scrypt, sessão aleatória armazenada como hash no sqlite e cookie httponly/samesite.
+1. Configure `MERCADOPAGO_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `PUBLIC_URL` e `MP_WEBHOOK_URL` na Vercel.
+2. No painel do Mercado Pago, configure notificações de pagamento para a URL `MP_WEBHOOK_URL` e use o mesmo segredo em `MP_WEBHOOK_SECRET`.
+3. Teste primeiro com credenciais e usuários de teste do Mercado Pago.
+4. Confira no painel do provedor se PIX, cartão e boleto estão habilitados para a conta.
+5. Só depois de validar o fluxo, troque para credenciais de produção.
 
-### primeiro acesso ao painel
+O checkout é hospedado pelo Mercado Pago; a PetLove não recebe nem armazena número de cartão ou CVV. O pedido permanece pendente até o webhook autenticado confirmar o pagamento. Não simule confirmação manualmente.
 
-1. copie `.env.example` para `.env`.
-2. o arquivo `.env` já está preenchido com o e-mail e a senha administrativa solicitados. a configuração é aplicada ao administrador desse e-mail sempre que o servidor inicia.
-3. inicie o servidor. na primeira inicialização, o administrador é criado no banco. acesse `/admin/` e entre com essas credenciais.
-4. não publique o `.env`, não use as credenciais de exemplo e habilite https em produção (`NODE_ENV=production`, proxy https configurado).
+## Limites operacionais importantes
 
-o administrador definido em `ADMIN_EMAIL` tem sua senha sincronizada com `ADMIN_PASSWORD` a cada inicialização. mantenha o `.env` privado, fora do git e nunca o envie para hospedagens públicas ou repositórios. outros administradores já cadastrados não são alterados.
-
-o painel não processa pagamentos manualmente: o status de pagamento deve vir do webhook do mercado pago ou ser atualizado pela equipe após conferência no provedor. o painel é uma interface operacional interna, não substitui integração logística com transportadora, emissão fiscal, controle de estoque ou envio de e-mails.
-
-## PetBot com Google Gemini
-
-O chat visual já existente do site agora usa a API Gemini no backend. A chave nunca é enviada ao navegador.
-
-Na Vercel, em **Settings → Environment Variables**, configure:
-- `PETLOVE_GEMINI_API_KEY` = sua chave do Google AI Studio (também aceita `GEMINI_API_KEY`)
-- `GEMINI_MODEL` = `gemini-2.5-flash` (ou outro modelo compatível que você escolher)
-
-Depois faça um novo deploy. O frontend continua usando `/api/bot`, então não é necessário trocar o layout do chatbot.
-
-O PetBot recebe também uma base de conhecimento sobre as páginas e funcionalidades da PetLove: navegação, catálogo ativo, serviços, agendamentos, Clube PetLove+, checkout, pagamentos, entrega, rastreio, trocas, contato e história da marca. Os dados de produtos, preços e estoque são complementados pelo catálogo ativo do Supabase. Quando uma informação não estiver documentada ou depender de consulta em tempo real, o bot deve orientar o cliente sem inventar respostas.
-
-O backend envia para o Gemini o histórico recente da conversa e, quando o Supabase está disponível, o catálogo ativo de produtos para que o PetBot possa responder com preços e estoque reais.
-
-### Respostas configuradas do PetBot
-
-O comportamento do PetBot foi organizado por intenção: saudação, produtos, cães, gatos, alimentação, brinquedos, cuidados, preços e promoções, cupons, frete e entrega, pagamentos, banho e tosa, veterinário, Clube PetLove+, pedidos/rastreamento, trocas/devoluções, segurança e atendimento humano. As respostas de catálogo usam os produtos ativos enviados pelo backend.
+- O cálculo de frete é uma estimativa fixa por modalidade e CEP válido; não consulta transportadora, não gera etiqueta e não garante prazo.
+- Os cupons documentados são PETLOVE10 (10%), BEMVINDO (R$ 20) e FRETEZERO. O desconto PIX de 5% é aplicado quando não há cupom de desconto; os descontos não são acumulados.
+- Antes de vender em produção, valide estoque, logística, política de troca, LGPD, backups, e-mail transacional, antifraude e regras fiscais.
+- A assinatura do webhook é obrigatória. Se o segredo não estiver configurado, o checkout não cria cobranças.

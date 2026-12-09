@@ -425,6 +425,167 @@ ${catalogText}
 
       return json(res, 200, { ok: true, reply });
     }
+    // Catálogo público: somente produtos ativos.
+    if (path === "/products" && method === "GET") {
+      const products = await db("products", {
+        query: "select=id,name,cat,pet,price,old,rating,reviews,img,tag,description,specs,stock,sku,featured,active&active=eq.true&order=featured.desc,id.desc",
+      });
+      return json(res, 200, { products: products || [] });
+    }
+
+    const couponRules = {
+      PETLOVE10: { type: "percent", value: 10 },
+      BEMVINDO: { type: "fixed", value: 20 },
+      FRETEZERO: { type: "shipping", value: 0 },
+    };
+    if (path === "/coupons/validate" && method === "POST") {
+      const input = await body(req);
+      const code = String(input.code || "").trim().toUpperCase();
+      if (!couponRules[code]) return fail(res, 400, "Cupom inválido ou indisponível.");
+      return json(res, 200, { ok: true, code, coupon: couponRules[code] });
+    }
+    if (path === "/shipping/quote" && method === "POST") {
+      const input = await body(req);
+      const cep = String(input.cep || "").replace(/\D/g, "");
+      if (!/^\d{8}$/.test(cep)) return fail(res, 400, "Informe um CEP válido com 8 números.");
+      const subtotal = Math.max(0, Number(input.subtotal) || 0);
+      const free = subtotal >= 149;
+      return json(res, 200, {
+        options: [
+          { id: "standard", name: "Entrega padrão", days: "3 a 5 dias úteis", price: free ? 0 : Number(process.env.SHIPPING_STANDARD_PRICE || 19.9) },
+          { id: "express", name: "Entrega expressa", days: "Até 24h nas capitais (sujeito ao CEP)", price: free ? 0 : Number(process.env.SHIPPING_EXPRESS_PRICE || 34.9) },
+        ],
+        notice: "Prazo e disponibilidade estimados; confirme conforme o CEP e a operação logística.",
+      });
+    }
+
+    if (path === "/orders" && method === "POST") {
+      const input = await body(req);
+      const customer = input.customer || {};
+      const address = input.address || {};
+      const email = String(customer.email || "").trim().toLowerCase();
+      const cep = String(address.cep || "").replace(/\D/g, "");
+      if (!String(customer.name || "").trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !String(customer.phone || "").trim())
+        return fail(res, 400, "Confira nome, e-mail e telefone do cliente.");
+      if (!/^\d{8}$/.test(cep) || !address.street || !address.number || !address.district || !address.city)
+        return fail(res, 400, "Confira o endereço e o CEP de entrega.");
+      if (!Array.isArray(input.items) || !input.items.length || input.items.length > 50)
+        return fail(res, 400, "Seu carrinho está vazio ou contém itens demais.");
+      const ids = [...new Set(input.items.map((x) => Number(x.id)).filter((x) => Number.isInteger(x) && x > 0))];
+      if (!ids.length) return fail(res, 400, "Itens do carrinho inválidos.");
+      const products = await db("products", { query: `select=id,name,price,img,stock,active&id=in.(${ids.join(",")})&active=eq.true` });
+      const byId = new Map((products || []).map((x) => [Number(x.id), x]));
+      const items = [];
+      for (const requested of input.items) {
+        const id = Number(requested.id), quantity = Number(requested.q);
+        const product = byId.get(id);
+        if (!product || !Number.isInteger(quantity) || quantity < 1 || quantity > 99)
+          return fail(res, 400, "Um produto do carrinho não está disponível. Atualize a página e tente novamente.");
+        if (product.stock !== null && product.stock !== undefined && Number(product.stock) < quantity)
+          return fail(res, 409, `Estoque insuficiente para ${product.name}.`);
+        items.push({ id, name: product.name, quantity, unitPrice: Number(product.price), lineTotal: Number((Number(product.price) * quantity).toFixed(2)), img: product.img });
+      }
+      const subtotal = Number(items.reduce((sum, x) => sum + x.lineTotal, 0).toFixed(2));
+      const code = `PL${Date.now().toString().slice(-8)}${crypto.randomInt(10, 99)}`;
+      const orderId = crypto.randomUUID();
+      const couponCode = String(input.coupon || "").trim().toUpperCase();
+      const coupon = couponRules[couponCode] ? couponCode : null;
+      let discount = 0;
+      if (coupon === "PETLOVE10") discount = Number((subtotal * 0.10).toFixed(2));
+      if (coupon === "BEMVINDO") discount = Math.min(20, subtotal);
+      const paymentMethod = ["pix", "card", "boleto"].includes(input.paymentMethod) ? input.paymentMethod : "pix";
+      // O site documenta o PIX com 5%; não acumula com outro cupom de desconto.
+      if (!coupon && paymentMethod === "pix") discount = Number((subtotal * 0.05).toFixed(2));
+      const shippingMode = input.shipping === "express" ? "express" : "standard";
+      const shipping = coupon === "FRETEZERO" || subtotal >= 149 ? 0 : Number(process.env[shippingMode === "express" ? "SHIPPING_EXPRESS_PRICE" : "SHIPPING_STANDARD_PRICE"] || (shippingMode === "express" ? 34.9 : 19.9));
+      const total = Number(Math.max(0, subtotal - discount + shipping).toFixed(2));
+      if (total <= 0) return fail(res, 400, "O total do pedido ficou zerado após os descontos. Ajuste o carrinho para continuar.");
+      const mpToken = String(process.env.MERCADOPAGO_ACCESS_TOKEN || "").trim();
+      const publicUrl = String(process.env.PUBLIC_URL || "").replace(/\/$/, "");
+      const webhookUrl = String(process.env.MP_WEBHOOK_URL || (publicUrl ? `${publicUrl}/api/webhooks/mercadopago` : ""));
+      if (!mpToken) return fail(res, 503, "Pagamento indisponível: configure MERCADOPAGO_ACCESS_TOKEN na Vercel.");
+      if (!/^https:\/\//i.test(publicUrl)) return fail(res, 503, "Configure PUBLIC_URL com o endereço HTTPS da loja na Vercel.");
+      if (!process.env.MP_WEBHOOK_SECRET) return fail(res, 503, "Configure MP_WEBHOOK_SECRET antes de habilitar pagamentos.");
+      let discountLeft = discount;
+      const preferenceItems = items.map((x) => {
+        const lineDiscount = Math.min(x.lineTotal, discountLeft);
+        discountLeft = Number((discountLeft - lineDiscount).toFixed(2));
+        const adjustedLine = Number((x.lineTotal - lineDiscount).toFixed(2));
+        if (adjustedLine <= 0) return null;
+        return { title: x.name, quantity: x.quantity, currency_id: "BRL", unit_price: Number((adjustedLine / x.quantity).toFixed(4)) };
+      }).filter(Boolean);
+      if (shipping > 0) preferenceItems.push({ title: `Frete ${shippingMode === "express" ? "expresso" : "padrão"}`, quantity: 1, currency_id: "BRL", unit_price: shipping });
+      const preferenceBody = {
+        items: preferenceItems,
+        payer: { name: String(customer.name).trim(), email, phone: { number: String(customer.phone).replace(/\D/g, "") } },
+        external_reference: orderId,
+        notification_url: webhookUrl,
+        back_urls: {
+          success: process.env.PAYMENT_SUCCESS_URL || `${publicUrl}/checkout.html?payment=success`,
+          failure: process.env.PAYMENT_FAILURE_URL || `${publicUrl}/checkout.html?payment=failure`,
+          pending: process.env.PAYMENT_PENDING_URL || `${publicUrl}/checkout.html?payment=pending`,
+        },
+        auto_return: "approved",
+        statement_descriptor: "PETLOVE",
+        payment_methods: paymentMethod === "pix" ? { excluded_payment_types: [{ id: "credit_card" }, { id: "debit_card" }, { id: "ticket" }] } : paymentMethod === "boleto" ? { excluded_payment_types: [{ id: "credit_card" }, { id: "debit_card" }, { id: "bank_transfer" }] } : { excluded_payment_types: [{ id: "ticket" }, { id: "bank_transfer" }] },
+      };
+      const mpResponse = await fetch("https://api.mercadopago.com/checkout/preferences", { method: "POST", headers: { Authorization: `Bearer ${mpToken}`, "Content-Type": "application/json" }, body: JSON.stringify(preferenceBody) });
+      const mpRaw = await mpResponse.json().catch(() => ({}));
+      if (!mpResponse.ok || !mpRaw.init_point) {
+        console.error("Mercado Pago preference error:", mpRaw);
+        return fail(res, 502, mpRaw.message || "O Mercado Pago não conseguiu criar o pagamento. Confira as credenciais e os meios habilitados.");
+      }
+      const order = {
+        id: orderId, code, customer: { name: String(customer.name).trim(), email, phone: String(customer.phone).trim(), cpf: String(customer.cpf || "").replace(/\D/g, ""), pet: String(customer.pet || "").trim() },
+        address: { cep, street: String(address.street), number: String(address.number), district: String(address.district), city: String(address.city), comp: String(address.comp || "") },
+        items, subtotal, discount, shipping, total, coupon, payment_method: paymentMethod, payment_status: "pending", fulfillment_status: "received", tracking_code: null, mp_preference_id: mpRaw.id,
+      };
+      await db("orders", { method: "POST", data: order, prefer: "return=minimal" });
+      await db("order_events", { method: "POST", data: { order_id: orderId, status: "received", description: "Pedido recebido. Aguardando confirmação do pagamento." }, prefer: "return=minimal" });
+      return json(res, 201, { ok: true, paymentConfigured: true, checkoutUrl: mpRaw.init_point, order: { code, total } });
+    }
+
+    const trackingMatch = path.match(/^\/orders\/([^/]+)\/tracking$/);
+    if (trackingMatch && method === "GET") {
+      const code = decodeURIComponent(trackingMatch[1]).toUpperCase();
+      const orders = await db("orders", { query: `select=id,code,payment_status,fulfillment_status,tracking_code,created_at&code=eq.${encodeURIComponent(code)}&limit=1` });
+      if (!orders?.length) return fail(res, 404, "Pedido não encontrado. Confira o código informado.");
+      const order = orders[0];
+      const events = await db("order_events", { query: `select=status,description,created_at&order_id=eq.${order.id}&order=created_at.asc` });
+      return json(res, 200, { code: order.code, paymentStatus: order.payment_status, fulfillmentStatus: order.fulfillment_status, trackingCode: order.tracking_code, events: (events || []).map((x) => ({ status: x.status, description: x.description, date: x.created_at })) });
+    }
+
+    if (path === "/webhooks/mercadopago" && ["POST", "GET"].includes(method)) {
+      if (method === "GET") return json(res, 200, { ok: true });
+      const secret = String(process.env.MP_WEBHOOK_SECRET || "");
+      if (!secret) return fail(res, 503, "Webhook não configurado.");
+      const input = await body(req);
+      const u = new URL(req.url || "/", "https://vercel.invalid");
+      const paymentId = String(input.data?.id || input.id || u.searchParams.get("data.id") || u.searchParams.get("id") || "");
+      const signature = String(req.headers["x-signature"] || "");
+      const requestId = String(req.headers["x-request-id"] || "");
+      const parts = Object.fromEntries(signature.split(",").map((x) => x.trim().split("=").map((v) => v.trim())));
+      const ts = parts.ts, v1 = parts.v1;
+      const manifest = `id:${paymentId};request-id:${requestId};ts:${ts};`;
+      const expected = crypto.createHmac("sha256", secret).update(manifest).digest("hex");
+      if (!paymentId || !ts || !v1 || !equal(expected, v1)) return fail(res, 401, "Assinatura do webhook inválida.");
+      const token = String(process.env.MERCADOPAGO_ACCESS_TOKEN || "");
+      const paymentResponse = await fetch(`https://api.mercadopago.com/v1/payments/${encodeURIComponent(paymentId)}`, { headers: { Authorization: `Bearer ${token}` } });
+      const payment = await paymentResponse.json().catch(() => ({}));
+      if (!paymentResponse.ok) return fail(res, 502, "Não foi possível confirmar o pagamento no Mercado Pago.");
+      const orderId = String(payment.external_reference || "");
+      if (!orderId) return json(res, 200, { ok: true, ignored: true });
+      const orders = await db("orders", { query: `select=id,code,payment_status& id=eq.${encodeURIComponent(orderId)}&limit=1`.replace("& id", "&id") });
+      if (!orders?.length) return json(res, 200, { ok: true, ignored: true });
+      const statusMap = { approved: "paid", rejected: "failed", cancelled: "failed", refunded: "refunded", charged_back: "refunded", in_process: "pending", pending: "pending" };
+      const next = statusMap[payment.status] || "pending";
+      if (orders[0].payment_status !== next) {
+        await db("orders", { method: "PATCH", query: `id=eq.${encodeURIComponent(orderId)}`, data: { payment_status: next }, prefer: "return=minimal" });
+        await db("order_events", { method: "POST", data: { order_id: orderId, status: next, description: next === "paid" ? "Pagamento confirmado." : `Status do pagamento atualizado: ${payment.status || "pendente"}.` }, prefer: "return=minimal" });
+      }
+      return json(res, 200, { ok: true });
+    }
+
     // Rotas públicas dos formulários: gravam no Supabase sem exigir sessão admin.
     if (path === "/contact" && method === "POST") {
       const input = await body(req);
@@ -688,6 +849,53 @@ ${catalogText}
       }
       return json(res, 200, { orders });
     }
+    const adminOrderMatch = path.match(/^\/admin\/orders\/([^/]+)$/);
+    if (adminOrderMatch && method === "PATCH") {
+      const code = decodeURIComponent(adminOrderMatch[1]).toUpperCase();
+      const input = await body(req);
+      const allowedFulfillment = ["received", "processing", "shipped", "delivered", "cancelled"];
+      const allowedPayment = ["pending", "paid", "failed", "refunded"];
+      if (!allowedFulfillment.includes(input.fulfillmentStatus) || !allowedPayment.includes(input.paymentStatus)) return fail(res, 400, "Status de pedido inválido.");
+      const rows = await db("orders", { query: `select=id,code&code=eq.${encodeURIComponent(code)}&limit=1` });
+      if (!rows?.length) return fail(res, 404, "Pedido não encontrado.");
+      const orderId = rows[0].id;
+      const trackingCode = String(input.trackingCode || "").trim() || null;
+      await db("orders", { method: "PATCH", query: `id=eq.${encodeURIComponent(orderId)}`, data: { fulfillment_status: input.fulfillmentStatus, payment_status: input.paymentStatus, tracking_code: trackingCode }, prefer: "return=minimal" });
+      await db("order_events", { method: "POST", data: { order_id: orderId, status: input.fulfillmentStatus, description: `Status do pedido atualizado: ${input.fulfillmentStatus}${trackingCode ? `. Rastreio: ${trackingCode}` : ""}.` }, prefer: "return=minimal" });
+      return json(res, 200, { ok: true });
+    }
+    const archiveMatch = path.match(/^\/admin\/orders\/([^/]+)\/archive$/);
+    if (archiveMatch && method === "PATCH") {
+      const code = decodeURIComponent(archiveMatch[1]).toUpperCase();
+      const input = await body(req);
+      const saved = await db("orders", { method: "PATCH", query: `code=eq.${encodeURIComponent(code)}&select=code`, data: { archived_at: input.archived ? new Date().toISOString() : null }, prefer: "return=representation" });
+      if (!saved?.length) return fail(res, 404, "Pedido não encontrado.");
+      return json(res, 200, { ok: true });
+    }
+    if (adminOrderMatch && method === "DELETE") {
+      const code = decodeURIComponent(adminOrderMatch[1]).toUpperCase();
+      const deleted = await db("orders", { method: "DELETE", query: `code=eq.${encodeURIComponent(code)}&select=id`, prefer: "return=representation" });
+      if (!deleted?.length) return fail(res, 404, "Pedido não encontrado.");
+      return json(res, 200, { ok: true });
+    }
+    if (path === "/admin/products/upload" && method === "POST") {
+      const input = await body(req);
+      const dataUrl = String(input.dataUrl || input.data || "");
+      const match = dataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+      const mime = String(input.contentType || match?.[1] || "");
+      const base64 = match?.[2] || String(input.data || "").replace(/^data:[^,]+,/, "");
+      const ext = mime === "image/jpeg" ? "jpg" : mime === "image/png" ? "png" : "webp";
+      const filename = String(input.filename || `produto.${ext}`).replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 100);
+      if (!/^image\/(jpeg|png|webp)$/.test(mime) || !base64 || base64.length > 7_000_000) return fail(res, 400, "Imagem inválida ou maior que o limite permitido.");
+      const bytes = Buffer.from(base64, "base64");
+      if (bytes.length > 5 * 1024 * 1024) return fail(res, 400, "A imagem deve ter até 5 MB.");
+      const { url, key } = config();
+      const objectPath = `${Date.now()}-${crypto.randomBytes(5).toString("hex")}-${filename}`;
+      const upload = await fetch(`${url}/storage/v1/object/petlove-products/${objectPath}`, { method: "POST", headers: { apikey: key, ...(key.startsWith("sb_secret_") ? {} : { Authorization: `Bearer ${key}` }), "Content-Type": mime, "x-upsert": "false" }, body: bytes });
+      if (!upload.ok) return fail(res, 502, "Não foi possível enviar a imagem ao armazenamento do Supabase.");
+      return json(res, 201, { img: `${url}/storage/v1/object/public/petlove-products/${objectPath}`, url: `${url}/storage/v1/object/public/petlove-products/${objectPath}` });
+    }
+
     if (path === "/admin/bookings" && method === "GET")
       return json(res, 200, {
         bookings:
