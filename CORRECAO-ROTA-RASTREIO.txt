@@ -1,5 +1,0 @@
-Correção da rota de rastreamento de pedidos
-
-Foi adicionada a rota api/orders/[...path].js para encaminhar URLs aninhadas /api/orders/:codigo/tracking ao handler central api/[...path].js.
-
-Publique todos os arquivos mantendo a estrutura de pastas. Não é necessário executar SQL novamente.
