@@ -3606,3 +3606,6 @@ body.payment-result-open {
     transition: none;
   }
 }
+
+/* Rastreio: progresso real do pedido e histórico legível. */
+.track-order-head{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}.track-order-head>div{display:grid;gap:.25rem}.track-order-head small,.track-history .mono{font-size:.75rem;color:var(--muted)}.track-order-head h3{margin:0;color:var(--primary)}.track-step.current{border-color:var(--primary);color:var(--primary);font-weight:700}.track-history{margin-top:1.25rem;border-top:1px solid var(--line);padding-top:1rem}.track-history h4{margin:0 0 .5rem}.track-history-item{padding:.55rem 0;border-top:1px solid var(--line);font-size:.9rem}.track-cancelled{padding:1rem;border:1px solid var(--danger);border-radius:12px;color:var(--danger);font-weight:700}

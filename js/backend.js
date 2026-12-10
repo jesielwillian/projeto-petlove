@@ -559,7 +559,26 @@
           const data = await request(
             `/orders/${encodeURIComponent(code)}/tracking`,
           );
-          target.innerHTML = `<div class="card"><h3>Pedido ${escapeHtml(data.code)}</h3><p>Status do pagamento: <b>${escapeHtml(data.paymentStatus)}</b> · Entrega: <b>${escapeHtml(data.fulfillmentStatus)}</b></p><div class="track-line">${data.events.map((ev) => `<div class="track-step done"><i class="fa-solid fa-circle-check"></i>${escapeHtml(ev.description)}<small>${new Date(ev.date).toLocaleString("pt-BR")}</small></div>`).join("")}</div><section class="live-map-card"><div class="live-map-head"><div><b>Localização da entrega</b><small id="map-updated">Aguardando GPS do entregador</small></div><div class="map-modes"><button type="button" data-map="street" class="active">Ruas</button><button type="button" data-map="satellite">Satélite</button><button type="button" data-map="hybrid">Híbrido</button></div></div><div id="delivery-map" role="img" aria-label="Mapa de localização do entregador"></div><p class="map-note" id="map-note">O mapa mostrará o entregador quando ele iniciar o compartilhamento GPS.</p></section></div>`;
+          const fulfillmentLabels = {
+            received: "Pedido recebido",
+            processing: "Separado",
+            shipped: "Em rota",
+            delivered: "Entregue",
+            cancelled: "Cancelado",
+          };
+          const fulfillmentOrder = ["received", "processing", "shipped", "delivered"];
+          const currentStatus = String(data.fulfillmentStatus || "received").toLowerCase();
+          const currentIndex = fulfillmentOrder.indexOf(currentStatus);
+          const progress = currentStatus === "cancelled" ? -1 : Math.max(0, currentIndex);
+          const progressHtml = currentStatus === "cancelled"
+            ? `<div class="track-cancelled">Este pedido foi cancelado.</div>`
+            : `<div class="track-line">${fulfillmentOrder.map((status, index) => `<div class="track-step ${index <= progress ? "done" : ""} ${status === currentStatus ? "current" : ""}"><i class="fa-solid ${index <= progress ? "fa-circle-check" : status === "shipped" ? "fa-truck-fast" : status === "delivered" ? "fa-house-circle-check" : status === "processing" ? "fa-box" : "fa-receipt"}"></i>${fulfillmentLabels[status]}</div>`).join("")}</div>`;
+          const historyHtml = (data.events || []).map((ev) => {
+            const status = String(ev.status || "").toLowerCase();
+            const label = fulfillmentLabels[status] || ev.description || "Atualização do pedido";
+            return `<div class="track-history-item"><span class="mono">${new Date(ev.date).toLocaleString("pt-BR")}</span> — ${escapeHtml(label)}</div>`;
+          }).join("");
+          target.innerHTML = `<div class="card"><div class="track-order-head"><div><small class="mono">PEDIDO</small><h3>${escapeHtml(data.code)}</h3></div><div><small class="mono">STATUS ATUAL</small><h3>${escapeHtml(fulfillmentLabels[currentStatus] || currentStatus)}</h3></div></div><p>Status do pagamento: <b>${escapeHtml(data.paymentStatus)}</b></p>${progressHtml}<div class="track-history"><h4>Histórico do pedido</h4>${historyHtml || "<p>As atualizações aparecerão aqui.</p>"}</div><section class="live-map-card"><div class="live-map-head"><div><b>Localização da entrega</b><small id="map-updated">Preparando mapa…</small></div><div class="map-modes"><button type="button" data-map="street" class="active">Ruas</button><button type="button" data-map="satellite">Satélite</button><button type="button" data-map="hybrid">Híbrido</button></div></div><div id="delivery-map" role="img" aria-label="Mapa de localização do entregador"></div><p class="map-note" id="map-note">O mapa está carregando. O marcador aparecerá quando o entregador iniciar o compartilhamento GPS.</p></section></div>`;
           startDeliveryMap(code);
         } catch (err) {
           target.textContent = err.message;

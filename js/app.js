@@ -1299,41 +1299,8 @@ const Pages = {
     });
   },
   contato() {},
-  rastreio() {
-    const last = store.get("pl_last_order", null);
-    const qs = new URLSearchParams(location.search).get("code");
-    if (qs || last) $("#code").value = qs || last.code;
-    const run = () => {
-      const c = $("#code").value.trim().toUpperCase();
-      if (!/^PL\d{4,}$/.test(c)) {
-        $("#track").innerHTML =
-          `<p style="color:var(--danger)">Código inválido. Use o formato PL12345678.</p>`;
-        return;
-      }
-      const n = (parseInt(c.slice(-2)) % 4) + 1;
-      const S = [
-        ["fa-receipt", "Pedido recebido"],
-        ["fa-box", "Separado"],
-        ["fa-truck-fast", "Em rota"],
-        ["fa-house-circle-check", "Entregue"],
-      ];
-      $("#track").innerHTML =
-        `<div class="card"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:1rem"><div><small class="mono" style="color:var(--muted)">PEDIDO</small><h3 class="mono" style="color:var(--primary)">${c}</h3></div><div><small class="mono" style="color:var(--muted)">PREVISÃO</small><h3>${new Date(Date.now() + 864e5 * (4 - n)).toLocaleDateString("pt-BR")}</h3></div></div>
-   <div class="track-line">${S.map(([i, t], k) => `<div class="track-step ${k < n ? "done" : ""}"><i class="fa-solid ${i}"></i>${t}</div>`).join("")}</div>
-   <div style="font-size:.9rem;color:var(--muted)">${S.slice(0, n)
-     .reverse()
-     .map(
-       ([, t], k) =>
-         `<div style="padding:.5rem 0;border-top:1px solid var(--line)"><span class="mono" style="color:var(--cyan)">${new Date(Date.now() - k * 36e5 * 5).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</span> — ${t}</div>`,
-     )
-     .join("")}</div></div>`;
-    };
-    $("#track-form").onsubmit = (e) => {
-      e.preventDefault();
-      run();
-    };
-    if ($("#code").value) run();
-  },
+  // O rastreamento real é controlado por js/backend.js.
+  rastreio() {},
 };
 
 /* 09. seletores personalizados */
