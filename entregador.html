@@ -40,8 +40,8 @@
 .driver-confirm-btn{width:100%;min-height:52px;margin-top:.85rem;display:flex;align-items:center;justify-content:center;gap:.65rem}
 .driver-confirm-btn svg{width:19px;height:19px}
 .driver-confirm-note{font-size:.88rem;color:var(--muted);margin:.5rem 0 0}
-.driver-dialog{width:min( calc(100% - 2rem), 440px);border:1px solid var(--line);border-radius:20px;padding:1.5rem;background:var(--surface);color:var(--text);box-shadow:0 24px 80px rgba(20,35,50,.28)}
-.driver-dialog::backdrop{background:rgba(10,20,30,.58);backdrop-filter:blur(3px)}
+.driver-dialog{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);margin:0;width:min(calc(100% - 2rem),440px);max-width:calc(100vw - 2rem);max-height:calc(100dvh - 2rem);overflow-y:auto;border:1px solid var(--line);border-radius:20px;padding:1.5rem;background:var(--surface);color:var(--text);box-shadow:0 24px 80px rgba(20,35,50,.28)}
+.driver-dialog[open]{display:block}.driver-dialog::backdrop{background:rgba(10,20,30,.58);backdrop-filter:blur(4px)}
 .driver-dialog h3{font-size:1.3rem;margin:0 0 .55rem}
 .driver-dialog p{color:var(--muted);line-height:1.55;margin:0 0 1.2rem}
 .driver-dialog-actions{display:flex;gap:.7rem;flex-wrap:wrap;justify-content:flex-end}
