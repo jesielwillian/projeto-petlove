@@ -1,6 +1,30 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#070b14"><title>Painel do entregador | PetLove</title><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"><link rel="stylesheet" href="css/style.css"><style>
-.driver-wrap{max-width:760px;margin:3rem auto;padding:0 4%}.driver-card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:clamp(1.2rem,4vw,2rem);box-shadow:var(--glow);margin:1rem 0}.driver-card h2{font-size:1.5rem;margin-bottom:1rem}.driver-form{display:grid;gap:1rem}.driver-form input,.driver-form select{width:100%;padding:.9rem 1rem;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}.driver-status{padding:.9rem 1rem;border-radius:12px;background:var(--surface-2);margin:.8rem 0}.driver-actions{display:flex;gap:.8rem;flex-wrap:wrap}.driver-actions button{flex:1;min-width:180px}.driver-muted{color:var(--muted);font-size:.9rem}.hidden{display:none!important}
-</style></head><body><main class="driver-wrap"><a href="index.html" class="crumbs">← Voltar à PetLove</a><span class="eyebrow">ÁREA DO ENTREGADOR</span><h1 style="font-size:clamp(2rem,6vw,3.4rem);margin:.6rem 0">Compartilhar <span class="grad-text">localização</span></h1><p class="driver-muted">Use o celular com GPS ativado. A localização só é compartilhada enquanto você mantiver a entrega ativa.</p>
-<section id="login-card" class="driver-card"><h2>Acesso do entregador</h2><form id="login-form" class="driver-form"><label>E-mail<input name="email" type="email" autocomplete="username" required></label><label>Senha<input name="password" type="password" autocomplete="current-password" required></label><button class="btn btn-primary" type="submit">Entrar</button></form><p id="login-error" role="alert"></p></section>
+.driver-wrap{max-width:760px;margin:3rem auto;padding:0 4%}
+.driver-card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:clamp(1.2rem,4vw,2rem);box-shadow:var(--glow);margin:1rem 0}
+.driver-card h2{font-size:1.5rem;margin-bottom:1rem}
+.driver-form{display:grid;gap:1rem}
+.driver-form label{display:grid;gap:.45rem;color:var(--text);font-weight:600}
+.driver-form input,.driver-form select{width:100%;min-height:50px;padding:.9rem 1rem;border:1px solid #B9D8EC;border-radius:12px;background:var(--surface-2);color:var(--text);outline:none;box-shadow:0 2px 8px rgba(36,59,83,.04);transition:border-color .2s ease,box-shadow .2s ease,background .2s ease}
+.driver-form input::placeholder{color:var(--muted)}
+.driver-form input:hover,.driver-form select:hover{border-color:#8FC5E7}
+.driver-form input:focus,.driver-form select:focus{border-color:var(--primary);background:#fff;box-shadow:0 0 0 4px rgba(255,138,114,.16)}
+.driver-login-btn{width:100%;min-height:52px;display:flex;align-items:center;justify-content:center;gap:.75rem;margin-top:.2rem;text-align:center}
+.driver-login-btn svg{width:19px;height:19px;flex:0 0 19px;display:block}
+.driver-login-btn span{line-height:1}
+.driver-error{display:none;margin-top:.9rem;padding:1rem 1rem .9rem;border:1px solid rgba(233,154,136,.42);border-radius:12px;background:rgba(233,154,136,.12);color:#A94E43;font-size:.92rem;line-height:1.55;overflow-wrap:anywhere}
+.driver-error:not(:empty){display:block;animation:driver-message-in .28s ease both}
+.driver-status{padding:.9rem 1rem;border-radius:12px;background:var(--surface-2);margin:.8rem 0}
+.driver-actions{display:flex;gap:.8rem;flex-wrap:wrap}
+.driver-actions button{flex:1;min-width:180px}
+.driver-muted{color:var(--muted);font-size:.9rem}
+.driver-heading-label{display:flex;width:max-content;max-width:100%;margin:.85rem 0 .35rem;animation:driver-label-in .7s ease both}
+.driver-heading-label.eyebrow{letter-spacing:.16em}
+.driver-heading-label::before{animation:pulse 1.8s ease-in-out infinite}
+.hidden{display:none!important}
+@keyframes driver-label-in{from{opacity:0;transform:translateY(12px);filter:blur(3px)}to{opacity:1;transform:translateY(0);filter:blur(0)}}
+@keyframes driver-message-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:520px){.driver-wrap{margin:2rem auto}.driver-card{border-radius:16px}.driver-login-btn{min-height:50px}}
+</style></head><body><main class="driver-wrap"><a href="index.html" class="crumbs">← Voltar à PetLove</a><span class="eyebrow driver-heading-label">ÁREA DO ENTREGADOR</span><h1 style="font-size:clamp(2rem,6vw,3.4rem);margin:.6rem 0">Compartilhar <span class="grad-text">localização</span></h1><p class="driver-muted">Use o celular com GPS ativado. A localização só é compartilhada enquanto você mantiver a entrega ativa.</p>
+<section id="login-card" class="driver-card"><h2>Acesso do entregador</h2><form id="login-form" class="driver-form"><label>E-mail<input name="email" type="email" autocomplete="username" required></label><label>Senha<input name="password" type="password" autocomplete="current-password" required></label><button class="btn btn-primary driver-login-btn" type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M12 3h6a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-6"/></svg><span>Entrar</span></button></form><p id="login-error" class="driver-error" role="alert" aria-live="polite"></p></section>
 <section id="panel" class="driver-card hidden"><div style="display:flex;justify-content:space-between;gap:1rem;align-items:center;flex-wrap:wrap"><h2>Entrega em andamento</h2><button id="logout" class="btn btn-outline" type="button">Sair</button></div><form id="delivery-form" class="driver-form"><label>Pedido<select id="order-code" required><option value="">Carregando pedidos…</option></select></label><div class="driver-actions"><button id="start" class="btn btn-primary" type="button">Iniciar compartilhamento GPS</button><button id="stop" class="btn btn-outline" type="button" disabled>Encerrar compartilhamento</button></div></form><div id="gps-status" class="driver-status" aria-live="polite">Aguardando início da entrega.</div><p class="driver-muted">Mantenha esta página aberta durante a entrega. O navegador solicitará permissão de localização. Use somente com o consentimento do entregador.</p></section></main><script src="js/entregador.js" defer></script></body></html>
