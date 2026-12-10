@@ -9,9 +9,6 @@
     "api/orders/[...path].js": {
       "maxDuration": 30
     },
-    "api/orders/[code]/tracking.js": {
-      "maxDuration": 30
-    },
     "api/orders/tracking.js": {
       "maxDuration": 30
     }
