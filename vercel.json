@@ -5,6 +5,9 @@
     },
     "api/orders.js": {
       "maxDuration": 30
+    },
+    "api/orders/[...path].js": {
+      "maxDuration": 30
     }
   }
 }
