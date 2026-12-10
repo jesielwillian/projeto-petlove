@@ -139,22 +139,6 @@
       </aside>
     </div>
   </main>
-  <section class="payment-result" id="payment-result" aria-hidden="true">
-    <div class="payment-result-backdrop" data-result-close></div>
-    <div class="payment-result-dialog" role="dialog" aria-modal="true" aria-labelledby="payment-result-title" aria-describedby="payment-result-message">
-      <button class="payment-result-close" type="button" aria-label="Fechar" data-result-close><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
-      <div class="payment-result-mark" id="payment-result-mark"><i class="fa-solid fa-paw" aria-hidden="true"></i></div>
-      <span class="payment-result-eyebrow">PETLOVE AGRADECE</span>
-      <h2 id="payment-result-title">Conferindo seu pagamento</h2>
-      <p id="payment-result-message" aria-live="polite">Estamos confirmando as informações com o Mercado Pago. Só um instante!</p>
-      <div class="payment-result-order" id="payment-result-order" hidden></div>
-      <div class="payment-result-actions">
-        <a class="btn btn-primary" id="payment-result-track" href="rastreio.html">Acompanhar meu pedido</a>
-        <a class="payment-result-secondary" href="index.html">Voltar para a loja</a>
-      </div>
-      <small class="payment-result-foot"><i class="fa-solid fa-shield-heart" aria-hidden="true"></i> Pagamento processado com segurança pelo Mercado Pago.</small>
-    </div>
-  </section>
   <script>document.addEventListener("DOMContentLoaded", () => setTimeout(() => { if (typeof bindCoupon === "function" && document.querySelector("#co-sum")) bindCoupon(() => { document.querySelector("#co-sum").innerHTML = sumRows(Cart.totals()) }) }, 0))</script>
 </body>
 

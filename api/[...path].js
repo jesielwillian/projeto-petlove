@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 
 const COOKIE = process.env.ADMIN_COOKIE_NAME || "petlove_admin";
+const DRIVER_COOKIE = process.env.DRIVER_COOKIE_NAME || "petlove_driver";
 const DAY = 24 * 60 * 60 * 1000;
 
 function json(res, status, body, headers = {}) {
@@ -121,6 +122,19 @@ async function ensureAdmin(email, password) {
     prefer: "return=representation",
   });
   return inserted?.[0] || null;
+}
+async function authenticateDriver(req) {
+  const token = cookies(req)[DRIVER_COOKIE];
+  if (!token) return null;
+  const sessions = await db("driver_sessions", {
+    query: `select=driver_email,expires_at&token_hash=eq.${hash(token)}&limit=1`,
+  });
+  const session = sessions?.[0];
+  if (!session || Date.parse(session.expires_at) <= Date.now()) {
+    if (session) await db("driver_sessions", { method: "DELETE", query: `token_hash=eq.${hash(token)}` });
+    return null;
+  }
+  return { email: session.driver_email };
 }
 async function authenticate(req) {
   const token = cookies(req)[COOKIE];
@@ -515,22 +529,15 @@ ${catalogText}
         return { title: x.name, quantity: x.quantity, currency_id: "BRL", unit_price: Number((adjustedLine / x.quantity).toFixed(4)) };
       }).filter(Boolean);
       if (shipping > 0) preferenceItems.push({ title: `Frete ${shippingMode === "express" ? "expresso" : "padrão"}`, quantity: 1, currency_id: "BRL", unit_price: shipping });
-      const successUrl = new URL(process.env.PAYMENT_SUCCESS_URL || `${publicUrl}/checkout.html?payment=success`);
-      const failureUrl = new URL(process.env.PAYMENT_FAILURE_URL || `${publicUrl}/checkout.html?payment=failure`);
-      const pendingUrl = new URL(process.env.PAYMENT_PENDING_URL || `${publicUrl}/checkout.html?payment=pending`);
-      successUrl.searchParams.set("payment", "success");
-      failureUrl.searchParams.set("payment", "failure");
-      pendingUrl.searchParams.set("payment", "pending");
-      for (const returnUrl of [successUrl, failureUrl, pendingUrl]) returnUrl.searchParams.set("order", code);
       const preferenceBody = {
         items: preferenceItems,
         payer: { name: String(customer.name).trim(), email, phone: { number: String(customer.phone).replace(/\D/g, "") } },
         external_reference: orderId,
         notification_url: webhookUrl,
         back_urls: {
-          success: successUrl.toString(),
-          failure: failureUrl.toString(),
-          pending: pendingUrl.toString(),
+          success: process.env.PAYMENT_SUCCESS_URL || `${publicUrl}/checkout.html?payment=success`,
+          failure: process.env.PAYMENT_FAILURE_URL || `${publicUrl}/checkout.html?payment=failure`,
+          pending: process.env.PAYMENT_PENDING_URL || `${publicUrl}/checkout.html?payment=pending`,
         },
         auto_return: "approved",
         statement_descriptor: "PETLOVE",
@@ -558,8 +565,14 @@ ${catalogText}
       const orders = await db("orders", { query: `select=id,code,payment_status,fulfillment_status,tracking_code,created_at&code=eq.${encodeURIComponent(code)}&limit=1` });
       if (!orders?.length) return fail(res, 404, "Pedido não encontrado. Confira o código informado.");
       const order = orders[0];
-      const events = await db("order_events", { query: `select=status,description,created_at&order_id=eq.${order.id}&order=created_at.asc` });
-      return json(res, 200, { code: order.code, paymentStatus: order.payment_status, fulfillmentStatus: order.fulfillment_status, trackingCode: order.tracking_code, events: (events || []).map((x) => ({ status: x.status, description: x.description, date: x.created_at })) });
+      const [events, locations] = await Promise.all([
+        db("order_events", { query: `select=status,description,created_at&order_id=eq.${order.id}&order=created_at.asc` }),
+        db("delivery_locations", { query: `select=latitude,longitude,accuracy,updated_at,active&order_id=eq.${order.id}&active=eq.true&limit=1` }),
+      ]);
+      const location = locations?.[0] && Date.now() - Date.parse(locations[0].updated_at) < 10 * 60 * 1000 ? locations[0] : null;
+      const fullOrders = await db("orders", { query: `select=address& id=eq.${order.id}&limit=1`.replace("& ", "&") });
+      const address = fullOrders?.[0]?.address || null;
+      return json(res, 200, { code: order.code, paymentStatus: order.payment_status, fulfillmentStatus: order.fulfillment_status, trackingCode: order.tracking_code, address, location: location ? { latitude: Number(location.latitude), longitude: Number(location.longitude), accuracy: Number(location.accuracy), updatedAt: location.updated_at } : null, events: (events || []).map((x) => ({ status: x.status, description: x.description, date: x.created_at })) });
     }
 
     if (path === "/webhooks/mercadopago" && ["POST", "GET"].includes(method)) {
@@ -670,6 +683,51 @@ ${catalogText}
       });
       return json(res, 201, { ok: true, booking: saved?.[0] || null });
     }
+    // Login independente do entregador: credenciais configuradas somente na Vercel.
+    if (path === "/driver/login" && method === "POST") {
+      const input = await body(req);
+      const email = String(input.email || "").trim().toLowerCase();
+      const password = String(input.password || "");
+      const configuredEmail = String(process.env.DRIVER_EMAIL || "").trim().toLowerCase();
+      const configuredPassword = String(process.env.DRIVER_PASSWORD || "");
+      if (!configuredEmail || !configuredPassword) return fail(res, 503, "Configure DRIVER_EMAIL e DRIVER_PASSWORD na Vercel.");
+      if (!equal(email, configuredEmail) || !equal(password, configuredPassword)) return fail(res, 401, "E-mail ou senha inválidos.");
+      const token = crypto.randomBytes(32).toString("base64url");
+      const expires = new Date(Date.now() + 12 * 60 * 60 * 1000).toISOString();
+      await db("driver_sessions", { method: "POST", data: { token_hash: hash(token), driver_email: email, expires_at: expires }, prefer: "return=minimal" });
+      return json(res, 200, { ok: true, driver: { email } }, { "Set-Cookie": `${DRIVER_COOKIE}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=43200; Secure` });
+    }
+    if (path === "/driver/logout" && method === "POST") {
+      const token = cookies(req)[DRIVER_COOKIE];
+      if (token) await db("driver_sessions", { method: "DELETE", query: `token_hash=eq.${hash(token)}` });
+      return json(res, 200, { ok: true }, { "Set-Cookie": `${DRIVER_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0; Secure` });
+    }
+    if (path.startsWith("/driver/")) {
+      const driver = await authenticateDriver(req);
+      if (!driver) return fail(res, 401, "Entre no painel do entregador para continuar.");
+      if (path === "/driver/me" && method === "GET") return json(res, 200, { driver });
+      if (path === "/driver/orders" && method === "GET") {
+        const orders = await db("orders", { query: "select=id,code,customer,address,fulfillment_status,payment_status,created_at&payment_status=eq.paid&fulfillment_status=in.(processing,shipped)&order=created_at.asc&limit=100" });
+        return json(res, 200, { orders: (orders || []).map(o => ({ code: o.code, customer: o.customer, address: o.address, status: o.fulfillment_status })) });
+      }
+      if (path === "/driver/location" && method === "POST") {
+        const input = await body(req);
+        const code = String(input.code || "").trim().toUpperCase();
+        const latitude = Number(input.latitude), longitude = Number(input.longitude), accuracy = Number(input.accuracy);
+        if (!/^[A-Z0-9-]{6,32}$/.test(code) || !Number.isFinite(latitude) || latitude < -90 || latitude > 90 || !Number.isFinite(longitude) || longitude < -180 || longitude > 180 || !Number.isFinite(accuracy) || accuracy < 0 || accuracy > 1000) return fail(res, 400, "Localização ou pedido inválido.");
+        const orders = await db("orders", { query: `select=id,fulfillment_status,payment_status&code=eq.${encodeURIComponent(code)}&limit=1` });
+        if (!orders?.length || orders[0].payment_status !== "paid" || !["processing", "shipped"].includes(orders[0].fulfillment_status)) return fail(res, 404, "Pedido pago e em preparação/rota não encontrado.");
+        await db("delivery_locations", { method: "POST", query: "on_conflict=order_id", data: { order_id: orders[0].id, latitude, longitude, accuracy, active: true, updated_at: new Date().toISOString(), driver_email: driver.email }, prefer: "resolution=merge-duplicates,return=minimal" });
+        return json(res, 200, { ok: true, updatedAt: new Date().toISOString() });
+      }
+      if (path === "/driver/location" && method === "DELETE") {
+        const input = await body(req); const code = String(input.code || "").trim().toUpperCase();
+        const orders = await db("orders", { query: `select=id&code=eq.${encodeURIComponent(code)}&limit=1` });
+        if (orders?.length) await db("delivery_locations", { method: "PATCH", query: `order_id=eq.${orders[0].id}`, data: { active: false, updated_at: new Date().toISOString() }, prefer: "return=minimal" });
+        return json(res, 200, { ok: true });
+      }
+      return fail(res, 404, "Rota do entregador não encontrada.");
+    }
     if (path === "/admin/login" && method === "POST") {
       const input = await body(req);
       const email = String(input.email || "")
@@ -725,17 +783,6 @@ ${catalogText}
     }
     if (!path.startsWith("/admin/"))
       return fail(res, 404, "Rota não encontrada.");
-
-    // A verificação de sessão é informativa: não deve gerar 401 no console
-    // quando alguém abre o painel sem estar conectado.
-    if (path === "/admin/me" && method === "GET") {
-      const admin = await authenticate(req);
-      return json(res, 200, {
-        authenticated: Boolean(admin),
-        admin: admin ? { email: admin.email } : null,
-      });
-    }
-
     const admin = await authenticate(req);
     if (!admin)
       return fail(
@@ -744,6 +791,8 @@ ${catalogText}
         "Sessão administrativa necessária. Entre novamente.",
       );
 
+    if (path === "/admin/me" && method === "GET")
+      return json(res, 200, { admin: { email: admin.email } });
     if (path === "/admin/dashboard" && method === "GET") {
       const orders = (
         (await db("orders", {
