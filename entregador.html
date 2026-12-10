@@ -9,6 +9,21 @@
 .driver-form input::placeholder{color:var(--muted)}
 .driver-form input:hover,.driver-form select:hover{border-color:#8FC5E7}
 .driver-form input:focus,.driver-form select:focus{border-color:var(--primary);background:#fff;box-shadow:0 0 0 4px rgba(255,138,114,.16)}
+.driver-password{position:relative;display:flex;align-items:center}
+.driver-password input{padding-right:3.25rem}
+.driver-password-toggle{position:absolute;right:.65rem;top:50%;transform:translateY(-50%);width:2.25rem;height:2.25rem;border:0;border-radius:9px;background:transparent;color:var(--muted);display:grid;place-items:center;cursor:pointer}
+.driver-password-toggle:hover{background:rgba(255,138,114,.1);color:var(--primary)}
+.driver-password-toggle svg{width:19px;height:19px}
+.driver-select{position:relative;width:100%}
+.driver-select select{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;clip:rect(0,0,0,0)!important;left:0;bottom:0}
+.driver-select-trigger{width:100%;min-height:54px;padding:.85rem 1rem;border:1px solid #B9D8EC;border-radius:13px;background:linear-gradient(180deg,#fff,#f8fbfd);color:var(--text);display:flex;align-items:center;justify-content:space-between;gap:1rem;text-align:left;font:inherit;font-weight:600;box-shadow:0 4px 14px rgba(36,59,83,.05);cursor:pointer}
+.driver-select-trigger:hover,.driver-select.open .driver-select-trigger{border-color:#ff9b85;box-shadow:0 0 0 4px rgba(255,138,114,.12)}
+.driver-select-trigger svg{width:17px;height:17px;color:var(--primary);transition:transform .2s}
+.driver-select.open .driver-select-trigger svg{transform:rotate(180deg)}
+.driver-select-menu{display:none;position:absolute;z-index:30;top:calc(100% + 8px);left:0;right:0;max-height:260px;overflow:auto;padding:7px;background:#fff;border:1px solid #e2ebf1;border-radius:14px;box-shadow:0 18px 42px rgba(27,55,75,.16)}
+.driver-select.open .driver-select-menu{display:grid;gap:3px}
+.driver-select-option{width:100%;border:0;border-radius:9px;background:transparent;color:#536d80;text-align:left;padding:12px;font:inherit;font-size:.92rem;cursor:pointer}
+.driver-select-option:hover,.driver-select-option[aria-selected="true"]{background:#fff0ec;color:#d96f5d}
 .driver-login-btn{width:100%;min-height:52px;display:flex;align-items:center;justify-content:center;gap:.75rem;margin-top:.2rem;text-align:center}
 .driver-login-btn svg{width:19px;height:19px;flex:0 0 19px;display:block}
 .driver-login-btn span{line-height:1}
@@ -21,10 +36,22 @@
 .driver-heading-label{display:flex;width:max-content;max-width:100%;margin:.85rem 0 .35rem;animation:driver-label-in .7s ease both}
 .driver-heading-label.eyebrow{letter-spacing:.16em}
 .driver-heading-label::before{animation:pulse 1.8s ease-in-out infinite}
+
+.driver-confirm-btn{width:100%;min-height:52px;margin-top:.85rem;display:flex;align-items:center;justify-content:center;gap:.65rem}
+.driver-confirm-btn svg{width:19px;height:19px}
+.driver-confirm-note{font-size:.88rem;color:var(--muted);margin:.5rem 0 0}
+.driver-dialog{width:min( calc(100% - 2rem), 440px);border:1px solid var(--line);border-radius:20px;padding:1.5rem;background:var(--surface);color:var(--text);box-shadow:0 24px 80px rgba(20,35,50,.28)}
+.driver-dialog::backdrop{background:rgba(10,20,30,.58);backdrop-filter:blur(3px)}
+.driver-dialog h3{font-size:1.3rem;margin:0 0 .55rem}
+.driver-dialog p{color:var(--muted);line-height:1.55;margin:0 0 1.2rem}
+.driver-dialog-actions{display:flex;gap:.7rem;flex-wrap:wrap;justify-content:flex-end}
+.driver-dialog-actions button{min-height:46px}
+@media(max-width:420px){.driver-dialog-actions{display:grid}.driver-dialog-actions button{width:100%}}
+
 .hidden{display:none!important}
 @keyframes driver-label-in{from{opacity:0;transform:translateY(12px);filter:blur(3px)}to{opacity:1;transform:translateY(0);filter:blur(0)}}
 @keyframes driver-message-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:520px){.driver-wrap{margin:2rem auto}.driver-card{border-radius:16px}.driver-login-btn{min-height:50px}}
 </style></head><body><main class="driver-wrap"><a href="index.html" class="crumbs">← Voltar à PetLove</a><span class="eyebrow driver-heading-label">ÁREA DO ENTREGADOR</span><h1 style="font-size:clamp(2rem,6vw,3.4rem);margin:.6rem 0">Compartilhar <span class="grad-text">localização</span></h1><p class="driver-muted">Use o celular com GPS ativado. A localização só é compartilhada enquanto você mantiver a entrega ativa.</p>
-<section id="login-card" class="driver-card"><h2>Acesso do entregador</h2><form id="login-form" class="driver-form"><label>E-mail<input name="email" type="email" autocomplete="username" required></label><label>Senha<input name="password" type="password" autocomplete="current-password" required></label><button class="btn btn-primary driver-login-btn" type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M12 3h6a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-6"/></svg><span>Entrar</span></button></form><p id="login-error" class="driver-error" role="alert" aria-live="polite"></p></section>
-<section id="panel" class="driver-card hidden"><div style="display:flex;justify-content:space-between;gap:1rem;align-items:center;flex-wrap:wrap"><h2>Entrega em andamento</h2><button id="logout" class="btn btn-outline" type="button">Sair</button></div><form id="delivery-form" class="driver-form"><label>Pedido<select id="order-code" required><option value="">Carregando pedidos…</option></select></label><div class="driver-actions"><button id="start" class="btn btn-primary" type="button">Iniciar compartilhamento GPS</button><button id="stop" class="btn btn-outline" type="button" disabled>Encerrar compartilhamento</button></div></form><div id="gps-status" class="driver-status" aria-live="polite">Aguardando início da entrega.</div><p class="driver-muted">Mantenha esta página aberta durante a entrega. O navegador solicitará permissão de localização. Use somente com o consentimento do entregador.</p></section></main><script src="js/entregador.js" defer></script></body></html>
+<section id="login-card" class="driver-card"><h2>Acesso do entregador</h2><form id="login-form" class="driver-form"><label>E-mail<input name="email" type="email" autocomplete="username" required></label><label>Senha<div class="driver-password"><input id="driver-password" name="password" type="password" autocomplete="current-password" required><button class="driver-password-toggle" id="driver-password-toggle" type="button" aria-label="Mostrar senha" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></label><button class="btn btn-primary driver-login-btn" type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M12 3h6a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-6"/></svg><span>Entrar</span></button></form><p id="login-error" class="driver-error" role="alert" aria-live="polite"></p></section>
+<section id="panel" class="driver-card hidden"><div style="display:flex;justify-content:space-between;gap:1rem;align-items:center;flex-wrap:wrap"><h2>Entrega em andamento</h2><button id="logout" class="btn btn-outline" type="button">Sair</button></div><form id="delivery-form" class="driver-form"><label>Pedido<select id="order-code" required><option value="">Carregando pedidos…</option></select></label><div class="driver-actions"><button id="start" class="btn btn-primary" type="button">Iniciar compartilhamento GPS</button><button id="stop" class="btn btn-outline" type="button" disabled>Encerrar compartilhamento</button></div></form><div id="gps-status" class="driver-status" aria-live="polite">Aguardando início da entrega.</div><button id="confirm-delivery" class="btn btn-primary driver-confirm-btn hidden" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>Confirmar entrega</button><p id="delivery-note" class="driver-confirm-note hidden">Confirme somente depois de entregar o pedido ao cliente.</p><p class="driver-muted">Mantenha esta página aberta durante a entrega. O navegador solicitará permissão de localização. Use somente com o consentimento do entregador.</p></section><dialog id="delivery-dialog" class="driver-dialog" aria-labelledby="delivery-dialog-title"><h3 id="delivery-dialog-title">Confirmar entrega?</h3><p id="delivery-dialog-message">Confirma que este pedido foi entregue ao cliente? Essa ação atualizará o status no painel administrativo e registrará a data e o horário.</p><div class="driver-dialog-actions"><button id="delivery-cancel" class="btn btn-outline" type="button">Voltar</button><button id="delivery-approve" class="btn btn-primary" type="button">Sim, confirmar entrega</button></div></dialog></main><script src="js/entregador.js" defer></script></body></html>

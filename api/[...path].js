@@ -1190,6 +1190,25 @@ ${catalogText}
           })),
         });
       }
+      if (path === "/driver/deliver" && method === "POST") {
+        const input = await body(req);
+        const code = String(input.code || "").trim().toUpperCase();
+        if (!/^[A-Z0-9-]{6,32}$/.test(code))
+          return fail(res, 400, "Selecione um pedido válido.");
+        const result = await db("rpc/finalize_delivery", {
+          method: "POST",
+          data: { p_order_code: code, p_driver_email: driver.email },
+        });
+        if (!result?.ok)
+          return fail(res, result?.alreadyDelivered ? 409 : 400,
+            result?.error || "Não foi possível confirmar a entrega.");
+        return json(res, 200, {
+          ok: true,
+          alreadyDelivered: Boolean(result.alreadyDelivered),
+          deliveredAt: result.deliveredAt,
+          code,
+        });
+      }
       if (path === "/driver/location" && method === "POST") {
         const input = await body(req);
         const code = String(input.code || "")
