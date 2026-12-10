@@ -535,9 +535,9 @@ ${catalogText}
         external_reference: orderId,
         notification_url: webhookUrl,
         back_urls: {
-          success: process.env.PAYMENT_SUCCESS_URL || `${publicUrl}/checkout.html?payment=success`,
-          failure: process.env.PAYMENT_FAILURE_URL || `${publicUrl}/checkout.html?payment=failure`,
-          pending: process.env.PAYMENT_PENDING_URL || `${publicUrl}/checkout.html?payment=pending`,
+          success: (() => { const u = new URL(process.env.PAYMENT_SUCCESS_URL || `${publicUrl}/checkout.html`); u.searchParams.set("payment", "success"); u.searchParams.set("order", code); return u.toString(); })(),
+          failure: (() => { const u = new URL(process.env.PAYMENT_FAILURE_URL || `${publicUrl}/checkout.html`); u.searchParams.set("payment", "failure"); u.searchParams.set("order", code); return u.toString(); })(),
+          pending: (() => { const u = new URL(process.env.PAYMENT_PENDING_URL || `${publicUrl}/checkout.html`); u.searchParams.set("payment", "pending"); u.searchParams.set("order", code); return u.toString(); })(),
         },
         auto_return: "approved",
         statement_descriptor: "PETLOVE",
@@ -557,6 +557,36 @@ ${catalogText}
       await db("orders", { method: "POST", data: order, prefer: "return=minimal" });
       await db("order_events", { method: "POST", data: { order_id: orderId, status: "received", description: "Pedido recebido. Aguardando confirmação do pagamento." }, prefer: "return=minimal" });
       return json(res, 201, { ok: true, paymentConfigured: true, checkoutUrl: mpRaw.init_point, order: { code, total } });
+    }
+
+    const paymentStatusMatch = path.match(/^\/orders\/([^/]+)\/payment-status$/);
+    if (paymentStatusMatch && method === "GET") {
+      const code = decodeURIComponent(paymentStatusMatch[1]).toUpperCase();
+      const orders = await db("orders", { query: `select=id,code,payment_status&code=eq.${encodeURIComponent(code)}&limit=1` });
+      if (!orders?.length) return fail(res, 404, "Pedido não encontrado.");
+      let paymentStatus = orders[0].payment_status;
+      if (paymentStatus === "pending") {
+        const token = String(process.env.MERCADOPAGO_ACCESS_TOKEN || "").trim();
+        if (token) {
+          const search = new URL("https://api.mercadopago.com/v1/payments/search");
+          search.searchParams.set("external_reference", orders[0].id);
+          search.searchParams.set("sort", "date_created");
+          search.searchParams.set("criteria", "desc");
+          const mpResponse = await fetch(search, { headers: { Authorization: `Bearer ${token}` } });
+          const mpData = await mpResponse.json().catch(() => ({}));
+          if (mpResponse.ok) {
+            const payment = (mpData.results || []).find((item) => String(item.external_reference || "") === String(orders[0].id));
+            const statusMap = { approved: "paid", rejected: "failed", cancelled: "failed", refunded: "refunded", charged_back: "refunded", in_process: "pending", pending: "pending" };
+            const next = statusMap[payment?.status] || paymentStatus;
+            if (next !== paymentStatus) {
+              await db("orders", { method: "PATCH", query: `id=eq.${encodeURIComponent(orders[0].id)}`, data: { payment_status: next }, prefer: "return=minimal" });
+              await db("order_events", { method: "POST", data: { order_id: orders[0].id, status: next, description: next === "paid" ? "Pagamento confirmado pelo Mercado Pago." : `Pagamento atualizado: ${payment.status}.` }, prefer: "return=minimal" });
+              paymentStatus = next;
+            }
+          }
+        }
+      }
+      return json(res, 200, { code: orders[0].code, paymentStatus });
     }
 
     const trackingMatch = path.match(/^\/orders\/([^/]+)\/tracking$/);
