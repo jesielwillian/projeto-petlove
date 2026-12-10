@@ -515,15 +515,22 @@ ${catalogText}
         return { title: x.name, quantity: x.quantity, currency_id: "BRL", unit_price: Number((adjustedLine / x.quantity).toFixed(4)) };
       }).filter(Boolean);
       if (shipping > 0) preferenceItems.push({ title: `Frete ${shippingMode === "express" ? "expresso" : "padrão"}`, quantity: 1, currency_id: "BRL", unit_price: shipping });
+      const successUrl = new URL(process.env.PAYMENT_SUCCESS_URL || `${publicUrl}/checkout.html?payment=success`);
+      const failureUrl = new URL(process.env.PAYMENT_FAILURE_URL || `${publicUrl}/checkout.html?payment=failure`);
+      const pendingUrl = new URL(process.env.PAYMENT_PENDING_URL || `${publicUrl}/checkout.html?payment=pending`);
+      successUrl.searchParams.set("payment", "success");
+      failureUrl.searchParams.set("payment", "failure");
+      pendingUrl.searchParams.set("payment", "pending");
+      for (const returnUrl of [successUrl, failureUrl, pendingUrl]) returnUrl.searchParams.set("order", code);
       const preferenceBody = {
         items: preferenceItems,
         payer: { name: String(customer.name).trim(), email, phone: { number: String(customer.phone).replace(/\D/g, "") } },
         external_reference: orderId,
         notification_url: webhookUrl,
         back_urls: {
-          success: process.env.PAYMENT_SUCCESS_URL || `${publicUrl}/checkout.html?payment=success`,
-          failure: process.env.PAYMENT_FAILURE_URL || `${publicUrl}/checkout.html?payment=failure`,
-          pending: process.env.PAYMENT_PENDING_URL || `${publicUrl}/checkout.html?payment=pending`,
+          success: successUrl.toString(),
+          failure: failureUrl.toString(),
+          pending: pendingUrl.toString(),
         },
         auto_return: "approved",
         statement_descriptor: "PETLOVE",

@@ -36,6 +36,82 @@
       .replace(/\n/g, "<br>");
 
   document.addEventListener("DOMContentLoaded", () => {
+    // Retorno do Mercado Pago: a confirmação visual só acontece após o servidor
+    // consultar o status real do pedido, atualizado pelo webhook assinado.
+    const resultModal = document.querySelector("#payment-result");
+    if (resultModal) {
+      const resultTitle = document.querySelector("#payment-result-title");
+      const resultMessage = document.querySelector("#payment-result-message");
+      const resultMark = document.querySelector("#payment-result-mark");
+      const resultOrder = document.querySelector("#payment-result-order");
+      const resultTrack = document.querySelector("#payment-result-track");
+      const params = new URLSearchParams(location.search);
+      const returnStatus = params.get("payment");
+      const orderCode = String(params.get("order") || "").trim().toUpperCase();
+      const openResult = () => {
+        resultModal.classList.add("is-visible");
+        resultModal.setAttribute("aria-hidden", "false");
+        document.body.classList.add("payment-result-open");
+      };
+      const closeResult = () => {
+        resultModal.classList.remove("is-visible");
+        resultModal.setAttribute("aria-hidden", "true");
+        document.body.classList.remove("payment-result-open");
+      };
+      resultModal.querySelectorAll("[data-result-close]").forEach((button) => button.addEventListener("click", closeResult));
+      document.addEventListener("keydown", (event) => { if (event.key === "Escape" && resultModal.classList.contains("is-visible")) closeResult(); });
+      const showResult = (kind, title, message) => {
+        resultModal.dataset.state = kind;
+        resultTitle.textContent = title;
+        resultMessage.textContent = message;
+        resultMark.innerHTML = kind === "success"
+          ? '<i class="fa-solid fa-check" aria-hidden="true"></i>'
+          : kind === "failure"
+            ? '<i class="fa-solid fa-heart-crack" aria-hidden="true"></i>'
+            : kind === "checking"
+              ? '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>'
+              : '<i class="fa-solid fa-clock" aria-hidden="true"></i>';
+        if (orderCode) {
+          resultOrder.hidden = false;
+          resultOrder.textContent = `Pedido ${orderCode}`;
+          resultTrack.href = `rastreio.html?code=${encodeURIComponent(orderCode)}`;
+        }
+        openResult();
+      };
+      if (returnStatus === "success" || returnStatus === "failure" || returnStatus === "pending") {
+        // Evita reabrir o modal ao atualizar a página, mantendo o código do pedido.
+        history.replaceState({}, document.title, location.pathname + location.hash);
+        if (returnStatus === "failure") {
+          showResult("failure", "Não foi dessa vez", "O Mercado Pago não aprovou o pagamento. Seu pedido não foi confirmado. Você pode voltar à loja e tentar outra forma de pagamento.");
+        } else if (returnStatus === "pending") {
+          showResult("pending", "Pagamento em análise", "Seu pagamento ainda está pendente. Assim que o Mercado Pago confirmar, seu pedido seguirá para preparação. Você pode acompanhar o status pelo código abaixo.");
+        } else if (!orderCode) {
+          showResult("pending", "Estamos verificando seu pedido", "Não recebemos o código do pedido no retorno. Acesse o rastreamento ou fale com a equipe PetLove para confirmar o status.");
+        } else {
+          showResult("checking", "Só mais um instante!", "Estamos confirmando seu pagamento com o Mercado Pago. Esta etapa pode levar alguns segundos.");
+          (async () => {
+            for (let attempt = 0; attempt < 12; attempt += 1) {
+              try {
+                const order = await request(`/orders/${encodeURIComponent(orderCode)}/tracking`);
+                if (order.paymentStatus === "paid") {
+                  showResult("success", "Compra finalizada com sucesso!", "Oba! Seu pagamento foi aprovado e seu pedido já está confirmado. Obrigado por escolher a PetLove — agora é só preparar muitos carinhos para seu pet!");
+                  return;
+                }
+                if (["failed", "refunded"].includes(order.paymentStatus)) {
+                  showResult("failure", "Pagamento não aprovado", "O Mercado Pago informou que este pagamento não foi aprovado. Seu pedido não foi confirmado. Se houve alguma cobrança, confira o extrato ou fale com o Mercado Pago.");
+                  return;
+                }
+              } catch (error) {
+                // Uma falha momentânea de consulta não deve ser interpretada como aprovação.
+              }
+              await new Promise((resolve) => setTimeout(resolve, 1500));
+            }
+            showResult("pending", "Estamos aguardando a confirmação", "O retorno do Mercado Pago chegou, mas a confirmação do pagamento ainda não apareceu para a loja. Não se preocupe: consulte novamente em instantes pelo rastreamento do pedido.");
+          })();
+        }
+      }
+    }
+
     // PetBot: mantém o chat existente e usa Gemini no servidor.
     const botHistory = [];
     window.botReply = async (message) => {
@@ -362,7 +438,9 @@
 
     // Rastreamento consulta pedidos reais persistidos no servidor.
     const trackForm = document.querySelector("#track-form");
-    if (trackForm)
+    if (trackForm) {
+      const trackingCode = new URLSearchParams(location.search).get("code");
+      if (trackingCode && document.querySelector("#code")) document.querySelector("#code").value = trackingCode.toUpperCase();
       trackForm.onsubmit = async (e) => {
         e.preventDefault();
         const code = document.querySelector("#code").value.trim().toUpperCase();
@@ -377,5 +455,7 @@
           target.textContent = err.message;
         }
       };
+      if (trackingCode) trackForm.requestSubmit();
+    }
   });
 })();
