@@ -718,6 +718,17 @@ ${catalogText}
     }
     if (!path.startsWith("/admin/"))
       return fail(res, 404, "Rota não encontrada.");
+
+    // A verificação de sessão é informativa: não deve gerar 401 no console
+    // quando alguém abre o painel sem estar conectado.
+    if (path === "/admin/me" && method === "GET") {
+      const admin = await authenticate(req);
+      return json(res, 200, {
+        authenticated: Boolean(admin),
+        admin: admin ? { email: admin.email } : null,
+      });
+    }
+
     const admin = await authenticate(req);
     if (!admin)
       return fail(
@@ -726,8 +737,6 @@ ${catalogText}
         "Sessão administrativa necessária. Entre novamente.",
       );
 
-    if (path === "/admin/me" && method === "GET")
-      return json(res, 200, { admin: { email: admin.email } });
     if (path === "/admin/dashboard" && method === "GET") {
       const orders = (
         (await db("orders", {

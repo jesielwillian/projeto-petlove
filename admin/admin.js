@@ -686,10 +686,17 @@
   // a API não deixa a rota /admin em branco.
   enhanceSelects(document);
   api("/admin/me")
-    .then((d) => showApp(d.admin.email))
+    .then((d) => {
+      if (d.authenticated && d.admin?.email) {
+        showApp(d.admin.email);
+        return;
+      }
+      showLogin();
+      $("#login-error").textContent = "";
+    })
     .catch(() => {
       showLogin();
       $("#login-error").textContent =
-        "Sessão não validada. Entre com seu e-mail e senha administrativos.";
+        "Não foi possível validar a sessão. Verifique a conexão e tente novamente.";
     });
 })();
