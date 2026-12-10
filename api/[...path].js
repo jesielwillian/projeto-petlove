@@ -590,9 +590,10 @@ ${catalogText}
     }
 
     const trackingMatch = path.match(/^\/orders\/([^/]+)\/tracking$/);
+    const requestUrl = new URL(req.url || "/", "https://vercel.invalid");
     const queryTrackingCode = Array.isArray(req.query?.code)
       ? req.query.code[0]
-      : req.query?.code;
+      : (req.query?.code ?? requestUrl.searchParams.get("code"));
     const trackingCode = trackingMatch?.[1] || (path === "/orders/tracking" ? queryTrackingCode : null);
     if (trackingCode && method === "GET") {
       const code = String(trackingCode).trim().toUpperCase();
