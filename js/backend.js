@@ -511,7 +511,7 @@
       }
       async function refresh() {
         try {
-          const data = await request(`/orders/${encodeURIComponent(code)}/tracking`);
+          const data = await request(`/orders/tracking?code=${encodeURIComponent(code)}`);
           await getDestination(data.address);
           if (data.location) {
             const ll = [data.location.latitude, data.location.longitude];
@@ -557,7 +557,7 @@
         target.textContent = "Consultando pedido…";
         try {
           const data = await request(
-            `/orders/${encodeURIComponent(code)}/tracking`,
+            `/orders/tracking?code=${encodeURIComponent(code)}`,
           );
           const fulfillmentLabels = {
             received: "Pedido recebido",

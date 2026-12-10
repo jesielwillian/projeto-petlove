@@ -590,8 +590,12 @@ ${catalogText}
     }
 
     const trackingMatch = path.match(/^\/orders\/([^/]+)\/tracking$/);
-    if (trackingMatch && method === "GET") {
-      const code = decodeURIComponent(trackingMatch[1]).toUpperCase();
+    const queryTrackingCode = Array.isArray(req.query?.code)
+      ? req.query.code[0]
+      : req.query?.code;
+    const trackingCode = trackingMatch?.[1] || (path === "/orders/tracking" ? queryTrackingCode : null);
+    if (trackingCode && method === "GET") {
+      const code = String(trackingCode).trim().toUpperCase();
       const orders = await db("orders", { query: `select=id,code,payment_status,fulfillment_status,tracking_code,created_at&code=eq.${encodeURIComponent(code)}&limit=1` });
       if (!orders?.length) return fail(res, 404, "Pedido não encontrado. Confira o código informado.");
       const order = orders[0];
